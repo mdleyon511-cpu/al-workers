@@ -26,9 +26,13 @@ export default function Support() {
     setMsg('');
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setMsg('❌ টিকেট তৈরি করতে লগইন করুন।');
+      return;
+    }
     const code = 'al' + Math.floor(10000 + Math.random() * 89999);
     const { error } = await supabase.from('support_tickets').insert({
-      ticket_code: code, user: user!.id, subject, details
+      ticket_code: code, user: user.id, subject, details
     });
     if (error) { setMsg('❌ ' + error.message); return; }
     setMsg('✅ টিকেট তৈরি হয়েছে! টিকেট ID: ' + code);

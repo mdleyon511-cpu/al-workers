@@ -76,8 +76,13 @@ export default function Admin() {
     const reason = prompt('কেন রিজেক্ট করছেন? (টাকা ফেরত ইউজারের ব্যালেন্সে যাবে)');
     if (!reason) return;
     const wd = withdrawals.find((w) => w.id === id);
-    await supabase.from('withdrawals').update({ status: 'rejected', reason }).eq('id', id);
+    if (!wd) return;
     const { data: p } = await supabase.from('profiles').select('balance').eq('id', wd.user).single();
+    if (!p) {
+      alert('ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি। উইথড্র রিজেক্ট করা হয়নি।');
+      return;
+    }
+    await supabase.from('withdrawals').update({ status: 'rejected', reason }).eq('id', id);
     await supabase.from('profiles').update({ balance: Number(p.balance) + Number(wd.amount) }).eq('id', wd.user);
     await supabase.from('transactions').insert({ user: wd.user, type: 'withdraw_refund', amount: wd.amount, note: reason });
     load();
@@ -85,8 +90,13 @@ export default function Admin() {
   async function verifyFund(id: string) {
     if (!confirm('চেইনে ভেরিফাই করেছেন? ব্যালেন্স যোগ হবে।')) return;
     const f = funds.find((x) => x.id === id);
-    await supabase.from('add_fund_requests').update({ status: 'verified' }).eq('id', id);
+    if (!f) return;
     const { data: p } = await supabase.from('profiles').select('balance').eq('id', f.user).single();
+    if (!p) {
+      alert('ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি। ফান্ড রিকোয়েস্ট ভেরিফাই করা হয়নি।');
+      return;
+    }
+    await supabase.from('add_fund_requests').update({ status: 'verified' }).eq('id', id);
     await supabase.from('profiles').update({ balance: Number(p.balance) + Number(f.amount) }).eq('id', f.user);
     await supabase.from('transactions').insert({ user: f.user, type: 'add_fund', amount: f.amount, note: f.tx_hash });
     load();
