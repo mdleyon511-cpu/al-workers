@@ -10,10 +10,22 @@ export default function Rules() {
   const { t } = useLang();
 
   useEffect(() => {
-    createClient().from('settings').select('value').eq('key', 'rules').single()
-      .then(({ data }) => setRules(data?.value || ''))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    (async () => {
+      try {
+        const { data, error } = await createClient()
+          .from('settings')
+          .select('value')
+          .eq('key', 'rules')
+          .maybeSingle();
+        if (error) throw error;
+        setRules(data?.value || 'No rules have been added yet.');
+      } catch (e) {
+        console.error(e);
+        setRules('No rules have been added yet.');
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
   if (loading) return <SkeletonPage />;
@@ -22,7 +34,7 @@ export default function Rules() {
     <div className="mx-auto max-w-xl">
       <h1 className="mb-4 text-2xl font-bold">📖 Guide & {t('rules')}</h1>
       <div className="whitespace-pre-wrap rounded-xl border border-gray-200 bg-white p-5 leading-relaxed shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        {rules || 'No rules have been added yet.'}
+        {rules}
       </div>
       <p className="mt-3 text-sm text-gray-500">⚠️ Breaking the rules may get your account restricted or suspended by admin.</p>
     </div>

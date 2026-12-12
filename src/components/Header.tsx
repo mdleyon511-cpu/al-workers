@@ -14,7 +14,12 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        setSession(data.session);
+      } catch (e) { console.error(e); }
+    })();
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -23,11 +28,12 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
     if (!session) { setBalance(null); return; }
     const supabase = createClient();
     let active = true;
-    const load = () => {
-      supabase.from('profiles').select('balance').eq('id', session.user.id).single()
-        .then(({ data }) => { if (active && data) setBalance(Number(data.balance)); })
-        .catch(() => {});
-    };
+    async function load() {
+      try {
+        const { data } = await supabase.from('profiles').select('balance').eq('id', session.user.id).maybeSingle();
+        if (active && data) setBalance(Number(data.balance));
+      } catch (e) { console.error(e); }
+    }
     load();
     const iv = setInterval(load, 15000);
     return () => { active = false; clearInterval(iv); };
@@ -49,14 +55,14 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
           </svg>
         </button>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {session && (
+          {session ? (
             <>
               <Link href="/post-task" className="hidden rounded-lg bg-gradient-to-r from-blue-600 to-cyan-500 px-3 py-1.5 text-sm font-bold text-white shadow transition hover:opacity-90 sm:block">
                 + {t('postTask')}
               </Link>
               {balance !== null && (
                 <span className="rounded-full bg-green-100 px-3 py-1.5 text-sm font-bold text-green-700 dark:bg-green-900 dark:text-green-300">
-                  ${balance.toFixed(2)} USDT
+                  {'$' + balance.toFixed(2) + ' USDT'}
                 </span>
               )}
               <button onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
@@ -66,8 +72,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
               <ThemeToggle />
               <button onClick={logout} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm dark:border-gray-700">{t('logout')}</button>
             </>
-          )}
-          {!session && (
+          ) : (
             <>
               <button onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
                 className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold dark:border-gray-700">

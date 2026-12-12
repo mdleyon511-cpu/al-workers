@@ -1,11 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-function randomUsername() {
+function randomUsername(): string {
   return 'user' + Math.floor(100000 + Math.random() * 899999);
 }
 
 /** Fetch profile; auto-create the row if missing (Google OAuth users etc.). Never throws. */
-export async function ensureProfile(supabase: SupabaseClient, user: { id: string; email?: string }): Promise<any | null> {
+export async function ensureProfile(
+  supabase: SupabaseClient,
+  user: { id: string; email?: string | null }
+): Promise<any | null> {
   try {
     const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (data) return data;
@@ -17,8 +20,12 @@ export async function ensureProfile(supabase: SupabaseClient, user: { id: string
       username: randomUsername(),
       referral_code: 'AL' + Math.floor(100000 + Math.random() * 899999)
     };
-    const { data: created } = await supabase.from('profiles').insert(toInsert).select().single();
-    return created || null;
+    const { data: created, error: insertError } = await supabase.from('profiles').insert(toInsert).select().single();
+    if (insertError) {
+      console.error(insertError);
+      return null;
+    }
+    return created;
   } catch (e) {
     console.error('ensureProfile failed', e);
     return null;

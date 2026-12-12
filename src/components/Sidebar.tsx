@@ -36,15 +36,23 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        setSession(data.session);
+      } catch (e) { console.error(e); }
+    })();
   }, []);
 
   useEffect(() => {
     if (!session) { setProfile(null); return; }
     const supabase = createClient();
-    supabase.from('profiles').select('is_admin, admin_permissions').eq('id', session.user.id).single()
-      .then(({ data }) => setProfile(data))
-      .catch(() => setProfile(null));
+    (async () => {
+      try {
+        const { data } = await supabase.from('profiles').select('is_admin, admin_permissions').eq('id', session.user.id).maybeSingle();
+        setProfile(data || null);
+      } catch (e) { console.error(e); setProfile(null); }
+    })();
   }, [session]);
 
   const isSuperOrSubAdmin =
@@ -89,7 +97,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           )}
           {session && (
             <Link href="/rules" onClick={onClose}
-              className={'mt-48 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ' + (pathname === '/rules' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-300 dark:hover:bg-gray-800')}>
+              className={'mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ' + (pathname === '/rules' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700 dark:text-gray-300 dark:hover:bg-gray-800')}>
               <Icon path={icons.rules} />
               {t('rules')}
             </Link>

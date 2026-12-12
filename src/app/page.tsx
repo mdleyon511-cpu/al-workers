@@ -12,10 +12,13 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    createClient().auth.getUser().then(({ data }) => {
-      if (data.user) router.replace('/dashboard');
-      else setChecked(true);
-    });
+    (async () => {
+      try {
+        const { data } = await createClient().auth.getUser();
+        if (data.user) { router.replace('/dashboard'); return; }
+      } catch (e) { console.error(e); }
+      setChecked(true);
+    })();
   }, [router]);
 
   if (!checked) return null;
@@ -61,7 +64,7 @@ export default function Home() {
         <h2 className="text-lg font-bold">How to get started</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-gray-700 dark:text-gray-300">
           <li>Click Create Account — enter email, name, a unique username and password (solve the simple captcha).</li>
-          <li>Verify your email — your {'>'} {WELCOME_BONUS} USDT welcome bonus lands instantly.</li>
+          <li>Verify your email — your welcome bonus of {WELCOME_BONUS} USDT lands instantly.</li>
           <li>Go to Find Task to earn, or Post Task to hire workers.</li>
           <li>Withdraw your USDT to your BNB Smart Chain wallet anytime.</li>
         </ol>
