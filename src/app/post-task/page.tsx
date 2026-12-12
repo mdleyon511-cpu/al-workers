@@ -42,7 +42,7 @@ export default function PostTask() {
     setBusy(true);
     const supabase = createClient();
     const { error } = await supabase.rpc('post_task', {
-      p_title: title, p_details: details, p_links: JSON.stringify(validLinks),
+      p_title: title, p_details: details, p_links: validLinks,
       p_price: Number(price), p_workers: Number(workers),
       p_proof_screenshot: shot, p_proof_text: textProof,
       p_proof_screenshot_instruction: shot ? shotInstruction : '',
