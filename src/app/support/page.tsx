@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useLang } from '@/lib/i18n';
+import { SkeletonPage } from '@/components/Skeleton';
 
 export default function Support() {
   const [subject, setSubject] = useState('');
@@ -10,13 +12,20 @@ export default function Support() {
   const [replies, setReplies] = useState<any[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [reply, setReply] = useState('');
+  const [loading, setLoading] = useState(true);
+  const { t } = useLang();
 
   async function load() {
-    const supabase = createClient();
-    const { data } = await supabase.from('support_tickets').select('*').order('created_at', { ascending: false });
-    setTickets(data || []);
-    const { data: r } = await supabase.from('support_replies').select('*').order('created_at');
-    setReplies(r || []);
+    try {
+      const supabase = createClient();
+      const [{ data: tk }, { data: r }] = await Promise.all([
+        supabase.from('support_tickets').select('*').order('created_at', { ascending: false }),
+        supabase.from('support_replies').select('*').order('created_at')
+      ]);
+      setTickets(tk || []);
+      setReplies(r || []);
+    } catch (e) { console.error(e); }
+    finally { setLoading(false); }
   }
 
   useEffect(() => { load(); }, []);
@@ -24,20 +33,16 @@ export default function Support() {
   async function create(e: any) {
     e.preventDefault();
     setMsg('');
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setMsg('❌ টিকেট তৈরি করতে লগইন করুন।');
-      return;
-    }
-    const code = 'al' + Math.floor(10000 + Math.random() * 89999);
-    const { error } = await supabase.from('support_tickets').insert({
-      ticket_code: code, user: user.id, subject, details
-    });
-    if (error) { setMsg('❌ ' + error.message); return; }
-    setMsg('✅ টিকেট তৈরি হয়েছে! টিকেট ID: ' + code);
-    setSubject(''); setDetails('');
-    load();
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      const code = 'al' + Math.floor(10000 + Math.random() * 89999);
+      const { error } = await supabase.from('support_tickets').insert({ ticket_code: code, user: user!.id, subject, details });
+      if (error) { setMsg('❌ ' + error.message); return; }
+      setMsg('✅ Ticket created! Ticket ID: ' + code);
+      setSubject(''); setDetails('');
+      load();
+    } catch (e: any) { setMsg('❌ ' + (e?.message || 'Error')); }
   }
 
   async function replyTo(ticketId: string) {
@@ -48,43 +53,45 @@ export default function Support() {
     load();
   }
 
+  if (loading) return <SkeletonPage />;
+
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <h1 className="text-2xl font-bold">🎫 Support Ticket</h1>
-      <form onSubmit={create} className="space-y-3 rounded-xl border border-gray-200 p-5 dark:border-gray-800">
-        <input required placeholder="Subject (সমস্যার বিষয়)" value={subject} onChange={(e) => setSubject(e.target.value)}
+      <h1 className="text-2xl font-bold">🎫 {t('support')}</h1>
+      <form onSubmit={create} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <input required placeholder={t('subject')} value={subject} onChange={(e) => setSubject(e.target.value)}
           className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <textarea required placeholder="Details (বিস্তারিত লিখুন)" value={details} onChange={(e) => setDetails(e.target.value)} rows={4}
+        <textarea required placeholder={t('detailsLabel')} value={details} onChange={(e) => setDetails(e.target.value)} rows={4}
           className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
         {msg && <p className="text-sm font-semibold">{msg}</p>}
-        <button className="w-full rounded-lg bg-blue-600 py-2.5 font-bold text-white">Ticket Create করো</button>
+        <button className="w-full rounded-lg bg-gradient-to-r from-pink-600 to-rose-500 py-2.5 font-bold text-white">{t('createTicket')}</button>
       </form>
 
-      <h2 className="font-bold">আমার টিকেটগুলো</h2>
-      {tickets.map((t) => (
-        <div key={t.id} className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+      <h2 className="font-bold">{t('history')}</h2>
+      {tickets.map((tk) => (
+        <div key={tk.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-xs font-bold dark:bg-gray-800">{t.ticket_code}</span>
-            <h3 className="font-bold">{t.subject}</h3>
-            <span className={'ml-auto text-sm font-semibold ' + (t.status === 'answered' ? 'text-green-600' : 'text-gray-500')}>
-              {t.status === 'answered' ? '✅ Answered' : '⏳ Open'}
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-xs font-bold dark:bg-gray-800">{tk.ticket_code}</span>
+            <h3 className="font-bold">{tk.subject}</h3>
+            <span className={'ml-auto text-sm font-semibold ' + (tk.status === 'answered' ? 'text-green-600' : 'text-gray-500')}>
+              {tk.status === 'answered' ? '✅ Answered' : '⏳ Open'}
             </span>
-            <button onClick={() => setOpen(open === t.id ? null : t.id)} className="rounded-lg border border-gray-300 px-3 py-1 text-sm dark:border-gray-700">
-              {open === t.id ? 'বন্ধ' : 'খোলো'}
+            <button onClick={() => setOpen(open === tk.id ? null : tk.id)} className="rounded-lg border border-gray-300 px-3 py-1 text-sm dark:border-gray-700">
+              {open === tk.id ? '−' : '+'}
             </button>
           </div>
-          {open === t.id && (
+          {open === tk.id && (
             <div className="mt-3 space-y-2 border-t border-gray-200 pt-3 text-sm dark:border-gray-800">
-              <p>{t.details}</p>
-              {replies.filter((r) => r.ticket_id === t.id).map((r) => (
+              <p>{tk.details}</p>
+              {replies.filter((r) => r.ticket_id === tk.id).map((r) => (
                 <div key={r.id} className={'rounded-lg p-2 ' + (r.from_admin ? 'bg-blue-50 dark:bg-blue-950' : 'bg-gray-100 dark:bg-gray-800')}>
-                  <b>{r.from_admin ? '👑 অ্যাডমিন' : 'আপনি'}:</b> {r.message}
+                  <b>{r.from_admin ? '👑 Admin' : 'You'}:</b> {r.message}
                 </div>
               ))}
               <div className="flex gap-2">
-                <input placeholder="উত্তর লিখুন..." value={reply} onChange={(e) => setReply(e.target.value)}
+                <input placeholder={t('reply') + '...'} value={reply} onChange={(e) => setReply(e.target.value)}
                   className="flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-                <button onClick={() => replyTo(t.id)} className="rounded-lg bg-blue-600 px-4 text-white">পাঠাও</button>
+                <button onClick={() => replyTo(tk.id)} className="rounded-lg bg-blue-600 px-4 text-white">{t('send')}</button>
               </div>
             </div>
           )}
