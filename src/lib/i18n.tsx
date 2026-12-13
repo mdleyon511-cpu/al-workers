@@ -28,7 +28,10 @@ const en: Dict = {
   active: 'Active', restricted: 'Restricted', suspended: 'Suspended', save: 'Save',
   overview: 'Overview', users: 'Users', reports: 'Reports', siteRevenue: 'Site Revenue (10% fee)',
   recentActivity: 'Recent Activity', quickActions: 'Quick Actions', accountStatus: 'Account Status',
-  earnedToday: 'Keep completing tasks to grow your balance!', language: 'Language'
+  earnedToday: 'Keep completing tasks to grow your balance!', language: 'Language',
+  postedTasks: 'My Posted Tasks & Submitted Proofs', uploadScreenshot: 'Upload screenshot',
+  uploading: 'Uploading...', fileTooLarge: 'File must be under 5 MB', invalidFile: 'Please choose an image file',
+  screenshotProof: 'Screenshot proof', noSubmissions: 'No submissions yet.'
 };
 
 const bn: Dict = {
@@ -56,7 +59,10 @@ const bn: Dict = {
   active: 'সক্রিয়', restricted: 'সীমিত', suspended: 'স্থগিত', save: 'সেভ',
   overview: 'সারসংক্ষেপ', users: 'ইউজার', reports: 'রিপোর্ট', siteRevenue: 'সাইট আয় (১০% ফি)',
   recentActivity: 'সাম্প্রতিক কার্যক্রম', quickActions: 'দ্রুত অ্যাকশন', accountStatus: 'অ্যাকাউন্ট স্ট্যাটাস',
-  earnedToday: 'টাস্ক করতে থাকুন, ব্যালেন্স বাড়ান!', language: 'ভাষা'
+  earnedToday: 'টাস্ক করতে থাকুন, ব্যালেন্স বাড়ান!', language: 'ভাষা',
+  postedTasks: 'আমার দেওয়া টাস্ক ও জমা পড়া প্রমাণ', uploadScreenshot: 'স্ক্রিনশট আপলোড করুন',
+  uploading: 'আপলোড হচ্ছে...', fileTooLarge: 'ফাইল ৫ MB-এর কম হতে হবে', invalidFile: 'অনুগ্রহ করে একটি ছবি ফাইল দিন',
+  screenshotProof: 'স্ক্রিনশট প্রমাণ', noSubmissions: 'এখনো কোনো সাবমিশন নেই।'
 };
 
 export const dictionaries: Record<string, Dict> = { en, bn };

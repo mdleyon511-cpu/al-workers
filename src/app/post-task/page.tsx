@@ -4,9 +4,12 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { TASK_FEE_PERCENT } from '@/lib/constants';
-import { notifyBalanceChanged } from '@/lib/profile';
+import { ensureProfile, notifyBalanceChanged } from '@/lib/profile';
+import ProofReview from '@/components/ProofReview';
 
 export default function PostTask() {
+  const [tab, setTab] = useState<'post' | 'proofs'>('post');
+  const [postedSubs, setPostedSubs] = useState<any[]>([]);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [links, setLinks] = useState([{ instruction: '', url: '' }]);
@@ -31,6 +34,25 @@ export default function PostTask() {
     setLinks(next);
   }
 
+  async function loadPosted() {
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const p = await ensureProfile(supabase, user);
+      if (!p) return;
+      const { data: myTasks } = await supabase.from('tasks').select('id').eq('poster', p.id);
+      const ids = ((myTasks || []) as any[]).map((x) => x.id);
+      if (ids.length === 0) { setPostedSubs([]); return; }
+      const { data: posted } = await supabase
+        .from('submissions')
+        .select('*, tasks(title, price), profiles!submissions_worker_fkey(username)')
+        .in('task_id', ids)
+        .order('created_at', { ascending: false });
+      setPostedSubs(posted || []);
+    } catch (e) { console.error(e); }
+  }
+
   async function post(e: any) {
     e.preventDefault();
     setMsg('');
@@ -41,19 +63,23 @@ export default function PostTask() {
     if (textProof && !textInstruction.trim()) { setMsg('Describe what text proof is required.'); return; }
     if (total <= 0) { setMsg('Enter a valid price and worker count.'); return; }
     setBusy(true);
-    const supabase = createClient();
-    const { error } = await supabase.rpc('post_task', {
-      p_title: title, p_details: details, p_links: validLinks,
-      p_price: Number(price), p_workers: Number(workers),
-      p_proof_screenshot: shot, p_proof_text: textProof,
-      p_proof_screenshot_instruction: shot ? shotInstruction : '',
-      p_proof_text_instruction: textProof ? textInstruction : ''
-    });
-    setBusy(false);
-    if (error) { setMsg('❌ ' + error.message); return; }
-    notifyBalanceChanged();
-    setMsg('✅ Task launched! ' + grand.toFixed(2) + ' USDT deducted from your balance.');
-    setTimeout(() => router.push('/my-task'), 1500);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc('post_task', {
+        p_title: title, p_details: details, p_links: validLinks,
+        p_price: Number(price), p_workers: Number(workers),
+        p_proof_screenshot: shot, p_proof_text: textProof,
+        p_proof_screenshot_instruction: shot ? shotInstruction : '',
+        p_proof_text_instruction: textProof ? textInstruction : ''
+      });
+      if (error) { setMsg('❌ ' + error.message); return; }
+      notifyBalanceChanged();
+      setMsg('✅ Task launched! ' + grand.toFixed(2) + ' USDT deducted from your balance.');
+      loadPosted();
+      setTimeout(() => router.push('/my-task'), 1500);
+    } catch (e: any) {
+      setMsg('❌ ' + (e?.message || 'Error'));
+    } finally { setBusy(false); }
   }
 
   const input = 'w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700';
@@ -61,6 +87,20 @@ export default function PostTask() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="mb-4 text-2xl font-bold">📤 {t('postTask')}</h1>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button onClick={() => setTab('post')}
+          className={'rounded-lg px-4 py-2 text-sm font-semibold transition ' + (tab === 'post' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white' : 'border border-gray-300 dark:border-gray-700')}>
+          📤 {t('postTask')}
+        </button>
+        <button onClick={() => { setTab('proofs'); loadPosted(); }}
+          className={'rounded-lg px-4 py-2 text-sm font-semibold transition ' + (tab === 'proofs' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white' : 'border border-gray-300 dark:border-gray-700')}>
+          📋 {t('postedTasks')}
+        </button>
+      </div>
+
+      {tab === 'proofs' && <ProofReview subs={postedSubs} onChanged={loadPosted} />}
+
+      {tab === 'post' && (
       <form onSubmit={post} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
         <input required placeholder={t('title')} value={title} onChange={(e) => setTitle(e.target.value)} className={input} />
         <textarea required placeholder={t('details')} value={details} onChange={(e) => setDetails(e.target.value)} rows={4} className={input} />
@@ -117,6 +157,7 @@ export default function PostTask() {
           {busy ? t('loading') : t('postTask')}
         </button>
       </form>
+      )}
     </div>
   );
 }

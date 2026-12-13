@@ -19,7 +19,9 @@ export default function FindTask() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [sort, setSort] = useState('new');
   const [open, setOpen] = useState<string | null>(null);
-  const [shot, setShot] = useState('');
+  const [shotFile, setShotFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const [myId, setMyId] = useState('');
@@ -52,14 +54,45 @@ export default function FindTask() {
     })();
   }, [sort]);
 
+  function pickFile(e: any) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { setMsg('❌ ' + t('invalidFile')); return; }
+    if (f.size > 5 * 1024 * 1024) { setMsg('❌ ' + t('fileTooLarge')); return; }
+    setMsg('');
+    setShotFile(f);
+    setPreview(URL.createObjectURL(f));
+  }
+
+  async function uploadScreenshot(): Promise<string> {
+    if (!shotFile) return '';
+    setUploading(true);
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      const safeName = shotFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = 'proofs/' + (user ? user.id : 'anon') + '/' + Date.now() + '-' + safeName;
+      const { error } = await supabase.storage.from('proofs').upload(path, shotFile, { cacheControl: '3600', upsert: false });
+      if (error) { setMsg('❌ ' + error.message); return ''; }
+      const { data } = supabase.storage.from('proofs').getPublicUrl(path);
+      return data.publicUrl;
+    } finally { setUploading(false); }
+  }
+
   async function submit(task: Task) {
     setMsg('');
     try {
+      let url = '';
+      if (shotFile) {
+        url = await uploadScreenshot();
+        if (!url) return;
+      }
       const supabase = createClient();
-      const { error } = await supabase.rpc('submit_task', { p_task: task.id, p_screenshot: shot, p_text: text });
+      const { error } = await supabase.rpc('submit_task', { p_task: task.id, p_screenshot: url, p_text: text });
       if (error) { setMsg('❌ ' + error.message); return; }
       setMsg('✅ ' + t('proofSubmitted'));
-      setShot(''); setText('');
+      if (preview) URL.revokeObjectURL(preview);
+      setShotFile(null); setPreview(''); setText('');
       load();
     } catch (e: any) { setMsg('❌ ' + (e?.message || 'Error')); }
   }
@@ -119,14 +152,21 @@ export default function FindTask() {
                 ) : (
                   <div className="space-y-2">
                     {task.proof_screenshot && (
-                      <input placeholder="Screenshot link (imgur/gyazo etc.)" value={shot} onChange={(e) => setShot(e.target.value)}
-                        className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
+                      <div className="space-y-2">
+                        <label className="block cursor-pointer rounded-lg border-2 border-dashed border-gray-300 p-3 text-center text-sm font-semibold text-gray-500 transition hover:border-blue-500 hover:text-blue-600 dark:border-gray-700">
+                          <input type="file" accept="image/*" className="hidden" onChange={pickFile} />
+                          📸 {shotFile ? shotFile.name : t('uploadScreenshot')}
+                        </label>
+                        {preview && <img src={preview} alt="preview" className="h-24 w-24 rounded-lg border border-gray-200 object-cover dark:border-gray-700" />}
+                        {uploading && <p className="text-sm font-semibold text-blue-600">⏳ {t('uploading')}</p>}
+                      </div>
                     )}
                     {task.proof_text && (
                       <textarea placeholder="Write your text proof" value={text} onChange={(e) => setText(e.target.value)} rows={3}
                         className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
                     )}
-                    <button onClick={() => submit(task)} className="rounded-lg bg-gradient-to-r from-emerald-600 to-green-500 px-5 py-2 font-semibold text-white">
+                    <button onClick={() => submit(task)} disabled={uploading}
+                      className="rounded-lg bg-gradient-to-r from-emerald-600 to-green-500 px-5 py-2 font-semibold text-white disabled:opacity-50">
                       {t('submitProof')}
                     </button>
                     {msg && <p className="text-sm font-semibold">{msg}</p>}
