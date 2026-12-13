@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Captcha from '@/components/Captcha';
+import { getOrCreateDeviceId } from '@/lib/device';
 
 function SignupForm() {
   const [email, setEmail] = useState('');
@@ -35,7 +36,7 @@ function SignupForm() {
       email,
       password,
       options: {
-        data: { name, username, referral_code: referral },
+        data: { name, username, referral_code: referral, device_id: getOrCreateDeviceId() },
         emailRedirectTo: window.location.origin + '/auth/callback'
       }
     });
