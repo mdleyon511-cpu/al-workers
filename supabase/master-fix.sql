@@ -1,0 +1,599 @@
+-- =====================================================================
+-- AL WORKERS - MASTER FIX (idempotent: safe to run multiple times)
+-- Run this ONCE in Supabase SQL Editor. Then refresh the website.
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+grant usage on schema public to anon, authenticated;
+
+-- =====================================================
+-- 1) TABLES (created only if missing; existing data untouched)
+-- =====================================================
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  name text not null default 'User',
+  username text not null unique,
+  balance numeric not null default 0 check (balance >= 0),
+  referral_code text not null unique,
+  referred_by uuid references public.profiles(id),
+  country text default '',
+  city text default '',
+  occupation text default '',
+  main_device text default '',
+  language text default '',
+  is_admin boolean not null default false,
+  admin_permissions text[] not null default '{}',
+  status text not null default 'active' check (status in ('active','restricted','suspended')),
+  status_reason text default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  poster uuid not null references public.profiles(id),
+  title text not null,
+  details text not null,
+  link text not null default '',
+  links jsonb,
+  price numeric not null check (price > 0),
+  workers int not null check (workers >= 1),
+  filled int not null default 0,
+  fee numeric not null default 0,
+  escrow numeric not null default 0,
+  proof_screenshot boolean not null default false,
+  proof_text boolean not null default false,
+  proof_screenshot_instruction text default '',
+  proof_text_instruction text default '',
+  status text not null default 'active' check (status in ('active','closed')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.submissions (
+  id uuid primary key default gen_random_uuid(),
+  task_id uuid not null references public.tasks(id) on delete cascade,
+  worker uuid not null references public.profiles(id),
+  screenshot_url text default '',
+  text_proof text default '',
+  status text not null default 'on_review' check (status in ('on_review','approved','rejected')),
+  reject_reason text default '',
+  created_at timestamptz not null default now(),
+  unique (task_id, worker)
+);
+
+create table if not exists public.withdrawals (
+  id uuid primary key default gen_random_uuid(),
+  "user" uuid not null default auth.uid() references public.profiles(id),
+  amount numeric not null,
+  address text not null,
+  status text not null default 'pending' check (status in ('pending','complete','rejected')),
+  reason text default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.add_fund_requests (
+  id uuid primary key default gen_random_uuid(),
+  "user" uuid not null default auth.uid() references public.profiles(id),
+  amount numeric not null,
+  sender_address text default '',
+  tx_hash text not null,
+  status text not null default 'pending' check (status in ('pending','verified','rejected')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  "user" uuid references public.profiles(id),
+  type text not null,
+  amount numeric not null,
+  note text default '',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.support_tickets (
+  id uuid primary key default gen_random_uuid(),
+  ticket_code text not null unique,
+  "user" uuid not null default auth.uid() references public.profiles(id),
+  subject text not null,
+  details text not null,
+  status text not null default 'open' check (status in ('open','answered','closed')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.support_replies (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references public.support_tickets(id) on delete cascade,
+  from_admin boolean not null default false,
+  message text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  message text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.announcement_votes (
+  id uuid primary key default gen_random_uuid(),
+  announcement_id uuid not null references public.announcements(id) on delete cascade,
+  "user" uuid not null references public.profiles(id),
+  vote int not null check (vote in (1,-1)),
+  unique (announcement_id, "user")
+);
+
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid not null references public.profiles(id),
+  reported uuid not null references public.profiles(id),
+  task_id uuid references public.tasks(id),
+  reason text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.settings (
+  key text primary key,
+  value text not null default ''
+);
+
+insert into public.settings (key, value)
+values ('rules', '1. Submitting false proof will get you reported.\n2. After 3 reports, admin will take action.\n3. Breaking rules leads to account restriction or suspension.\n4. Minimum withdrawal is 2 USDT. No withdrawal fees.\n5. Task posting fee is 10% of the total task cost.')
+on conflict (key) do nothing;
+
+-- =====================================================
+-- 2) HELPER FUNCTIONS (SECURITY DEFINER: never recurse in RLS)
+-- =====================================================
+create or replace function public.is_admin() returns boolean
+language sql security definer stable set search_path = public as $$
+  select coalesce((select is_admin from profiles where id = auth.uid()), false)
+$$;
+
+create or replace function public.can(p_permission text) returns boolean
+language sql security definer stable set search_path = public as $$
+  select public.is_admin() or p_permission = any (
+    coalesce((select admin_permissions from profiles where id = auth.uid()), '{}')
+  )
+$$;
+
+-- =====================================================
+-- 3) CORE RPCs (user-side, atomic)
+-- =====================================================
+
+-- Post a task (escrow + 10% admin fee, atomic)
+create or replace function public.post_task(
+  p_title text, p_details text, p_links jsonb, p_price numeric, p_workers int,
+  p_proof_screenshot boolean, p_proof_text boolean,
+  p_proof_screenshot_instruction text, p_proof_text_instruction text
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid; v_total numeric; v_fee numeric; v_balance numeric; v_status text; v_first text;
+begin
+  select balance, status into v_balance, v_status from profiles where id = auth.uid();
+  if v_balance is null then raise exception 'Profile not found'; end if;
+  if v_status <> 'active' then raise exception 'Your account is restricted'; end if;
+  v_total := p_price * p_workers;
+  v_fee := round(v_total * 0.1, 6);  -- 10% admin fee
+  if v_balance < v_total + v_fee then raise exception 'Insufficient balance'; end if;
+  v_first := coalesce((p_links -> 0 ->> 'url'), '');
+  insert into tasks (poster, title, details, link, links, price, workers, fee, escrow,
+                     proof_screenshot, proof_text, proof_screenshot_instruction, proof_text_instruction)
+  values (auth.uid(), p_title, p_details, v_first, p_links, p_price, p_workers, v_fee, v_total + v_fee,
+          p_proof_screenshot, p_proof_text, p_proof_screenshot_instruction, p_proof_text_instruction)
+  returning id into v_id;
+  update profiles set balance = balance - (v_total + v_fee) where id = auth.uid();
+  insert into transactions ("user", type, amount, note) values (auth.uid(), 'task_post', -(v_total + v_fee), p_title);
+  insert into transactions ("user", type, amount, note) values (null, 'site_fee', v_fee, 'Admin fee: ' || p_title);
+  return v_id;
+end $$;
+
+-- Submit a task (with proof)
+create or replace function public.submit_task(p_task uuid, p_screenshot text, p_text text)
+returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid; t record; v_status text;
+begin
+  select * into t from tasks where id = p_task;
+  if t is null or t.status <> 'active' then raise exception 'Task not available'; end if;
+  if t.filled >= t.workers then raise exception 'Task is full'; end if;
+  if t.poster = auth.uid() then raise exception 'You cannot submit to your own task'; end if;
+  select status into v_status from profiles where id = auth.uid();
+  if v_status <> 'active' then raise exception 'Your account is restricted'; end if;
+  if t.proof_screenshot and (p_screenshot is null or p_screenshot = '') then raise exception 'Screenshot proof is required'; end if;
+  if t.proof_text and (p_text is null or p_text = '') then raise exception 'Text proof is required'; end if;
+  insert into submissions (task_id, worker, screenshot_url, text_proof)
+  values (p_task, auth.uid(), coalesce(p_screenshot,''), coalesce(p_text,''))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- Approve a submission: worker receives the FULL task price
+create or replace function public.approve_submission(p_submission uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare t record; s record;
+begin
+  select * into s from submissions where id = p_submission;
+  if s is null then raise exception 'Submission not found'; end if;
+  select * into t from tasks where id = s.task_id;
+  if t.poster <> auth.uid() and not public.is_admin() then raise exception 'Not allowed'; end if;
+  if s.status <> 'on_review' then raise exception 'Already processed'; end if;
+  update submissions set status = 'approved' where id = p_submission;
+  update tasks set filled = filled + 1 where id = t.id;
+  if t.filled + 1 >= t.workers then update tasks set status = 'closed' where id = t.id; end if;
+  update profiles set balance = balance + t.price where id = s.worker;
+  insert into transactions ("user", type, amount, note) values (s.worker, 'task_earning', t.price, t.title);
+end $$;
+
+-- Reject a submission with reason (slot is NOT returned, per platform rules)
+create or replace function public.reject_submission(p_submission uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare t record; s record;
+begin
+  select * into s from submissions where id = p_submission;
+  if s is null then raise exception 'Submission not found'; end if;
+  select * into t from tasks where id = s.task_id;
+  if t.poster <> auth.uid() and not public.is_admin() then raise exception 'Not allowed'; end if;
+  if s.status <> 'on_review' then raise exception 'Already processed'; end if;
+  update submissions set status = 'rejected', reject_reason = p_reason where id = p_submission;
+end $$;
+
+-- Withdraw request (min 2 USDT, atomic deduction)
+create or replace function public.request_withdrawal(p_amount numeric, p_address text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_balance numeric; v_status text;
+begin
+  if p_amount < 2 then raise exception 'Minimum withdraw is 2 USDT'; end if;
+  select balance, status into v_balance, v_status from profiles where id = auth.uid();
+  if v_status <> 'active' then raise exception 'Your account is restricted'; end if;
+  if v_balance < p_amount then raise exception 'Insufficient balance'; end if;
+  update profiles set balance = balance - p_amount where id = auth.uid();
+  insert into withdrawals ("user", amount, address) values (auth.uid(), p_amount, p_address)
+  returning id into v_id;
+  insert into transactions ("user", type, amount, note) values (auth.uid(), 'withdraw', -p_amount, p_address);
+  return v_id;
+end $$;
+
+-- Report a worker
+create or replace function public.report_user(p_reported uuid, p_task uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into reports (reporter, reported, task_id, reason) values (auth.uid(), p_reported, p_task, p_reason);
+end $$;
+
+-- =====================================================
+-- 4) ADMIN RPCs (atomic: balance + transaction always in sync)
+-- =====================================================
+
+create or replace function public.admin_verify_add_fund(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  if not public.can('add_fund') then raise exception 'Not allowed'; end if;
+  select * into f from add_fund_requests where id = p_id;
+  if f is null then raise exception 'Request not found'; end if;
+  if f.status <> 'pending' then raise exception 'Already processed'; end if;
+  update add_fund_requests set status = 'verified' where id = p_id;
+  update profiles set balance = balance + f.amount where id = f."user";
+  insert into transactions ("user", type, amount, note) values (f."user", 'add_fund', f.amount, f.tx_hash);
+end $$;
+
+create or replace function public.admin_reject_add_fund(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  if not public.can('add_fund') then raise exception 'Not allowed'; end if;
+  select * into f from add_fund_requests where id = p_id;
+  if f is null then raise exception 'Request not found'; end if;
+  if f.status <> 'pending' then raise exception 'Already processed'; end if;
+  update add_fund_requests set status = 'rejected' where id = p_id;
+end $$;
+
+create or replace function public.admin_complete_withdrawal(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare w record;
+begin
+  if not public.can('withdrawals') then raise exception 'Not allowed'; end if;
+  select * into w from withdrawals where id = p_id;
+  if w is null then raise exception 'Request not found'; end if;
+  if w.status <> 'pending' then raise exception 'Already processed'; end if;
+  update withdrawals set status = 'complete' where id = p_id;
+end $$;
+
+create or replace function public.admin_reject_withdrawal(p_id uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare w record;
+begin
+  if not public.can('withdrawals') then raise exception 'Not allowed'; end if;
+  select * into w from withdrawals where id = p_id;
+  if w is null then raise exception 'Request not found'; end if;
+  if w.status <> 'pending' then raise exception 'Already processed'; end if;
+  update withdrawals set status = 'rejected', reason = p_reason where id = p_id;
+  update profiles set balance = balance + w.amount where id = w."user";
+  insert into transactions ("user", type, amount, note) values (w."user", 'withdraw_refund', w.amount, p_reason);
+end $$;
+
+create or replace function public.admin_adjust_balance(p_user uuid, p_amount numeric, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_balance numeric;
+begin
+  if not public.is_admin() then raise exception 'Only the super admin can adjust balances'; end if;
+  if p_amount = 0 then raise exception 'Amount cannot be zero'; end if;
+  select balance into v_balance from profiles where id = p_user;
+  if v_balance is null then raise exception 'User not found'; end if;
+  if v_balance + p_amount < 0 then raise exception 'Balance cannot go negative'; end if;
+  update profiles set balance = balance + p_amount where id = p_user;
+  insert into transactions ("user", type, amount, note) values (p_user, 'admin_adjust', p_amount, 'Admin: ' || p_note);
+end $$;
+
+create or replace function public.admin_set_user_status(p_user uuid, p_status text, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can('users') then raise exception 'Not allowed'; end if;
+  if p_status not in ('active','restricted','suspended') then raise exception 'Invalid status'; end if;
+  update profiles set status = p_status, status_reason = coalesce(p_reason, '') where id = p_user;
+end $$;
+
+create or replace function public.admin_set_permissions(p_user uuid, p_perms text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only the super admin can grant sub-admin permissions'; end if;
+  update profiles set admin_permissions = p_perms where id = p_user;
+end $$;
+
+create or replace function public.admin_set_rules(p_rules text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can('rules') then raise exception 'Not allowed'; end if;
+  insert into settings (key, value) values ('rules', p_rules)
+  on conflict (key) do update set value = excluded.value;
+end $$;
+
+create or replace function public.admin_post_announcement(p_message text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can('announcements') then raise exception 'Not allowed'; end if;
+  insert into announcements (message) values (p_message);
+end $$;
+
+-- =====================================================
+-- 5) TRIGGERS (signup bootstrap + balance protection)
+-- =====================================================
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  ref_code text;
+  referrer_id uuid;
+begin
+  insert into public.profiles (id, email, name, username, referral_code, balance)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'name', 'User'),
+    coalesce(new.raw_user_meta_data->>'username', 'user' || floor(random()*1000000)::text),
+    'AL' || lpad((floor(random()*999999)+1)::text, 6, '0'),
+    0.2
+  );
+  ref_code := new.raw_user_meta_data->>'referral_code';
+  if ref_code is not null and ref_code <> '' then
+    select id into referrer_id from public.profiles where referral_code = ref_code and id <> new.id;
+    if referrer_id is not null then
+      update public.profiles set referred_by = referrer_id where id = new.id;
+      update public.profiles set balance = balance + 0.1 where id = referrer_id;
+      insert into public.transactions ("user", type, amount, note)
+        values (referrer_id, 'referral_bonus', 0.1, 'Referral bonus');
+    end if;
+  end if;
+  if lower(new.email) = 'mdleyon611@gmail.com' then
+    update public.profiles set is_admin = true where id = new.id;
+  end if;
+  insert into public.transactions ("user", type, amount, note)
+    values (new.id, 'welcome_bonus', 0.2, 'Welcome bonus');
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_user();
+
+-- Protect direct edits: users can never change their own balance/role.
+-- Sub-admins WITH the 'users' permission may change status/status_reason.
+create or replace function public.protect_profile() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    new.balance := old.balance;
+    new.is_admin := old.is_admin;
+    new.referral_code := old.referral_code;
+    new.referred_by := old.referred_by;
+    if not public.can('users') then
+      new.status := old.status;
+      new.status_reason := old.status_reason;
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists profiles_protect on public.profiles;
+create trigger profiles_protect before update on public.profiles
+for each row execute function public.protect_profile();
+
+-- =====================================================
+-- 6) ROW LEVEL SECURITY (all policies rebuilt, non-recursive)
+-- =====================================================
+alter table public.profiles enable row level security;
+alter table public.tasks enable row level security;
+alter table public.submissions enable row level security;
+alter table public.withdrawals enable row level security;
+alter table public.add_fund_requests enable row level security;
+alter table public.transactions enable row level security;
+alter table public.support_tickets enable row level security;
+alter table public.support_replies enable row level security;
+alter table public.announcements enable row level security;
+alter table public.announcement_votes enable row level security;
+alter table public.reports enable row level security;
+alter table public.settings enable row level security;
+
+-- profiles
+drop policy if exists "profiles select" on public.profiles;
+drop policy if exists "profiles update" on public.profiles;
+drop policy if exists "profiles update self" on public.profiles;
+drop policy if exists "profiles insert self" on public.profiles;
+drop policy if exists "profiles insert" on public.profiles;
+drop policy if exists "profiles admin update" on public.profiles;
+create policy "profiles select" on public.profiles for select using (true);
+create policy "profiles insert" on public.profiles for insert with check (id = auth.uid() or public.is_admin());
+create policy "profiles update" on public.profiles for update using (id = auth.uid() or public.can('users'));
+
+-- tasks
+drop policy if exists "tasks select" on public.tasks;
+drop policy if exists "tasks insert" on public.tasks;
+drop policy if exists "tasks update" on public.tasks;
+drop policy if exists "tasks delete" on public.tasks;
+create policy "tasks select" on public.tasks for select using (true);
+create policy "tasks insert" on public.tasks for insert with check (poster = auth.uid());
+create policy "tasks update" on public.tasks for update using (poster = auth.uid() or public.can('tasks') or public.is_admin());
+create policy "tasks delete" on public.tasks for delete using (poster = auth.uid() or public.is_admin());
+
+-- submissions
+drop policy if exists "submissions select" on public.submissions;
+drop policy if exists "submissions insert" on public.submissions;
+drop policy if exists "submissions update" on public.submissions;
+create policy "submissions select" on public.submissions for select using (
+  worker = auth.uid()
+  or exists (select 1 from public.tasks t where t.id = task_id and t.poster = auth.uid())
+  or public.can('tasks')
+);
+create policy "submissions insert" on public.submissions for insert with check (worker = auth.uid());
+create policy "submissions update" on public.submissions for update using (
+  exists (select 1 from public.tasks t where t.id = task_id and t.poster = auth.uid())
+  or public.can('tasks')
+);
+
+-- withdrawals
+drop policy if exists "withdrawals select" on public.withdrawals;
+drop policy if exists "withdrawals insert" on public.withdrawals;
+drop policy if exists "withdrawals update" on public.withdrawals;
+create policy "withdrawals select" on public.withdrawals for select using ("user" = auth.uid() or public.can('withdrawals'));
+create policy "withdrawals insert" on public.withdrawals for insert with check ("user" = auth.uid());
+create policy "withdrawals update" on public.withdrawals for update using (public.can('withdrawals'));
+
+-- add_fund_requests
+drop policy if exists "funds select" on public.add_fund_requests;
+drop policy if exists "funds insert" on public.add_fund_requests;
+drop policy if exists "funds update" on public.add_fund_requests;
+drop policy if exists "add_fund select" on public.add_fund_requests;
+drop policy if exists "add_fund insert" on public.add_fund_requests;
+drop policy if exists "add_fund update" on public.add_fund_requests;
+create policy "funds select" on public.add_fund_requests for select using ("user" = auth.uid() or public.can('add_fund'));
+create policy "funds insert" on public.add_fund_requests for insert with check ("user" = auth.uid());
+create policy "funds update" on public.add_fund_requests for update using (public.can('add_fund'));
+
+-- transactions
+drop policy if exists "transactions select" on public.transactions;
+create policy "transactions select" on public.transactions for select using ("user" = auth.uid() or public.is_admin());
+
+-- support_tickets
+drop policy if exists "tickets select" on public.support_tickets;
+drop policy if exists "tickets insert" on public.support_tickets;
+drop policy if exists "tickets update" on public.support_tickets;
+create policy "tickets select" on public.support_tickets for select using ("user" = auth.uid() or public.can('support'));
+create policy "tickets insert" on public.support_tickets for insert with check ("user" = auth.uid());
+create policy "tickets update" on public.support_tickets for update using ("user" = auth.uid() or public.can('support'));
+
+-- support_replies
+drop policy if exists "replies select" on public.support_replies;
+drop policy if exists "replies insert" on public.support_replies;
+create policy "replies select" on public.support_replies for select using (
+  exists (select 1 from public.support_tickets st where st.id = ticket_id and st."user" = auth.uid())
+  or public.can('support')
+);
+create policy "replies insert" on public.support_replies for insert with check (
+  (from_admin and public.can('support'))
+  or (not from_admin and exists (select 1 from public.support_tickets st where st.id = ticket_id and st."user" = auth.uid()))
+);
+
+-- announcements
+drop policy if exists "announcements select" on public.announcements;
+drop policy if exists "announcements insert" on public.announcements;
+drop policy if exists "announcements delete" on public.announcements;
+create policy "announcements select" on public.announcements for select using (true);
+create policy "announcements insert" on public.announcements for insert with check (public.can('announcements'));
+create policy "announcements delete" on public.announcements for delete using (public.can('announcements'));
+
+-- announcement_votes
+drop policy if exists "votes select" on public.announcement_votes;
+drop policy if exists "votes insert" on public.announcement_votes;
+drop policy if exists "votes delete" on public.announcement_votes;
+create policy "votes select" on public.announcement_votes for select using (true);
+create policy "votes insert" on public.announcement_votes for insert with check ("user" = auth.uid());
+create policy "votes delete" on public.announcement_votes for delete using ("user" = auth.uid());
+
+-- reports
+drop policy if exists "reports select" on public.reports;
+drop policy if exists "reports insert" on public.reports;
+create policy "reports select" on public.reports for select using (public.can('reports'));
+create policy "reports insert" on public.reports for insert with check (reporter = auth.uid());
+
+-- settings
+drop policy if exists "settings select" on public.settings;
+drop policy if exists "settings write" on public.settings;
+create policy "settings select" on public.settings for select using (true);
+create policy "settings write" on public.settings for all using (public.can('rules')) with check (public.can('rules'));
+
+-- =====================================================
+-- 7) GRANTS
+-- =====================================================
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on all tables in schema public to anon;
+
+grant execute on function public.is_admin() to authenticated, anon;
+grant execute on function public.can(text) to authenticated, anon;
+grant execute on function public.post_task(text, text, jsonb, numeric, int, boolean, boolean, text, text) to authenticated;
+grant execute on function public.submit_task(uuid, text, text) to authenticated;
+grant execute on function public.approve_submission(uuid) to authenticated;
+grant execute on function public.reject_submission(uuid, text) to authenticated;
+grant execute on function public.request_withdrawal(numeric, text) to authenticated;
+grant execute on function public.report_user(uuid, uuid, text) to authenticated;
+grant execute on function public.admin_verify_add_fund(uuid) to authenticated;
+grant execute on function public.admin_reject_add_fund(uuid) to authenticated;
+grant execute on function public.admin_complete_withdrawal(uuid) to authenticated;
+grant execute on function public.admin_reject_withdrawal(uuid, text) to authenticated;
+grant execute on function public.admin_adjust_balance(uuid, numeric, text) to authenticated;
+grant execute on function public.admin_set_user_status(uuid, text, text) to authenticated;
+grant execute on function public.admin_set_permissions(uuid, text[]) to authenticated;
+grant execute on function public.admin_set_rules(text) to authenticated;
+grant execute on function public.admin_post_announcement(text) to authenticated;
+
+-- =====================================================
+-- 8) SUPER ADMIN
+-- =====================================================
+update public.profiles set is_admin = true where lower(email) = 'mdleyon611@gmail.com';
+
+-- =====================================================
+-- 9) BALANCE REPAIR (ledger = transactions is authoritative)
+--    Only increases balances that were under-credited (e.g. the
+--    add-fund approval bug). It never decreases a balance.
+--    Preview first with the SELECT, the UPDATE below fixes them.
+-- =====================================================
+-- Preview:
+-- select p.username, p.balance as current_balance,
+--        coalesce((select sum(t.amount) from transactions t where t."user" = p.id), 0) as ledger_balance
+-- from profiles p;
+
+update public.profiles p
+set balance = ledger.total
+from (
+  select t."user" as uid, sum(t.amount) as total
+  from transactions t
+  group by t."user"
+) ledger
+where p.id = ledger.uid
+  and ledger.total > p.balance + 0.009;   -- only fix upward
+
+-- =====================================================
+-- DONE. Refresh the website. All balances, fees (10%),
+-- RLS and RPCs are now consistent.
+-- =====================================================
