@@ -13,6 +13,7 @@ export default function PostTask() {
   const [postedTasks, setPostedTasks] = useState<any[]>([]);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
+  const [category, setCategory] = useState('other');
   const [links, setLinks] = useState([{ instruction: '', url: '' }]);
   const [price, setPrice] = useState('');
   const [workers, setWorkers] = useState('1');
@@ -76,7 +77,8 @@ export default function PostTask() {
         p_price: Number(price), p_workers: Number(workers),
         p_proof_screenshot: shot, p_proof_text: textProof,
         p_proof_screenshot_instruction: shot ? shotInstruction : '',
-        p_proof_text_instruction: textProof ? textInstruction : ''
+        p_proof_text_instruction: textProof ? textInstruction : '',
+        p_category: category || 'other'
       });
       if (error) { setMsg('❌ ' + error.message); return; }
       notifyBalanceChanged();
@@ -110,6 +112,18 @@ export default function PostTask() {
       <form onSubmit={post} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
         <input required placeholder={t('title')} value={title} onChange={(e) => setTitle(e.target.value)} className={input} />
         <textarea required placeholder={t('details')} value={details} onChange={(e) => setDetails(e.target.value)} rows={4} className={input} />
+        <label className="block space-y-1 text-sm font-semibold">
+          <span>{t('category')}</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={input}>
+            <option value="youtube">{t('categoryYoutube')}</option>
+            <option value="facebook">{t('categoryFacebook')}</option>
+            <option value="telegram">{t('categoryTelegram')}</option>
+            <option value="website_visit">{t('categoryWebsiteVisit')}</option>
+            <option value="app_install">{t('categoryAppInstall')}</option>
+            <option value="social_media">{t('categorySocialMedia')}</option>
+            <option value="other">{t('categoryOther')}</option>
+          </select>
+        </label>
 
         <div className="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
           <p className="text-sm font-semibold">🔗 {t('links')}</p>

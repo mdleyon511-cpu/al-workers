@@ -1,15 +1,47 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { notifyBalanceChanged } from '@/lib/profile';
 import AutoApproveBadge from '@/components/AutoApproveBadge';
+import WorkerQualityBadge from '@/components/WorkerQualityBadge';
 
 export default function ProofReview({ tasks, subs, onChanged }: { tasks: any[]; subs: any[]; onChanged: () => void }) {
   const [zoom, setZoom] = useState('');
   const [busyId, setBusyId] = useState('');
   const [taskBusyId, setTaskBusyId] = useState('');
+  const [workerStats, setWorkerStats] = useState<Record<string, { verified_pro: boolean; approval_rate: number; completed_tasks: number }>>({});
   const { t } = useLang();
+
+  useEffect(() => {
+    let active = true;
+    const workerIds: string[] = Array.from(new Set<string>((subs || [])
+      .map((item: any) => String(item.worker || ''))
+      .filter((id: string) => id.length > 0)));
+    if (workerIds.length === 0) {
+      setWorkerStats({});
+      return () => { active = false; };
+    }
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc('get_worker_quality_stats', { p_workers: workerIds });
+        if (error) { console.error('[ProofReview] worker stats:', error.message); return; }
+        if (active) {
+          const next: Record<string, { verified_pro: boolean; approval_rate: number; completed_tasks: number }> = {};
+          (data || []).forEach((item: any) => {
+            next[item.worker_id] = {
+              verified_pro: !!item.verified_pro,
+              approval_rate: Number(item.approval_rate || 0),
+              completed_tasks: Number(item.completed_tasks || 0)
+            };
+          });
+          setWorkerStats(next);
+        }
+      } catch (error) { console.error('[ProofReview] worker stats failed:', error); }
+    })();
+    return () => { active = false; };
+  }, [subs]);
 
   async function approve(id: string) {
     setBusyId(id);
@@ -142,6 +174,7 @@ export default function ProofReview({ tasks, subs, onChanged }: { tasks: any[]; 
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-bold">{s.tasks?.title}</h3>
             <span className="text-sm text-gray-500">👤 @{s.profiles?.username || 'worker'}</span>
+            <WorkerQualityBadge verified={!!workerStats[s.worker]?.verified_pro} />
             <span className="text-sm text-gray-500">💰 {s.tasks?.price} USDT</span>
             <span className="ml-auto rounded-full bg-gray-100 px-3 py-0.5 text-sm font-semibold dark:bg-gray-800">{badge[s.status] || s.status}</span>
             {s.status === 'on_review' && <AutoApproveBadge createdAt={s.created_at} />}

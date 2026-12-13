@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
+import WorkerQualityBadge from '@/components/WorkerQualityBadge';
 
 export default function Dashboard() {
   const [profile, setProfile] = useState<any>(null);
@@ -40,10 +41,17 @@ export default function Dashboard() {
         const subsData = subs.data || [];
         const wdData = wd.data || [];
         const txData = tx.data || [];
+        const completedTasks = subsData.filter((s) => s.status === 'approved').length;
+        const rejectedTasks = subsData.filter((s) => s.status === 'rejected').length;
+        const reviewedTasks = completedTasks + rejectedTasks;
+        const approvalRate = reviewedTasks > 0 ? Math.round((completedTasks / reviewedTasks) * 1000) / 10 : 0;
         setStats({
-          approved: subsData.filter((s) => s.status === 'approved').length,
+          approved: completedTasks,
           review: subsData.filter((s) => s.status === 'on_review').length,
-          rejected: subsData.filter((s) => s.status === 'rejected').length,
+          rejected: rejectedTasks,
+          completedTasks,
+          approvalRate,
+          verifiedPro: completedTasks >= 5 && approvalRate >= 90,
           withdrawn: wdData.filter((w) => w.status === 'complete').reduce((a, w) => a + Number(w.amount), 0),
           earned: txData.filter((x) => Number(x.amount) > 0).reduce((a, x) => a + Number(x.amount), 0)
         });
@@ -104,7 +112,10 @@ export default function Dashboard() {
           <div>
             <p className="text-sm opacity-80">{t('balance')}</p>
             <h1 className="text-4xl font-extrabold">{'$' + Number(profile.balance).toFixed(2)} <span className="text-lg font-semibold opacity-80">USDT</span></h1>
-            <p className="mt-1 text-sm opacity-90">Hi, {profile.name} (@{profile.username})</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-90">
+              <span>Hi, {profile.name} (@{profile.username})</span>
+              <WorkerQualityBadge verified={!!stats.verifiedPro} />
+            </div>
           </div>
           <span className={'rounded-full px-4 py-1.5 text-sm font-bold ' + statusBadge[profile.status]}>{t(profile.status) || profile.status}</span>
         </div>
@@ -127,7 +138,48 @@ export default function Dashboard() {
           { l: t('totalEarned'), v: '$' + stats.earned.toFixed(2) },
           { l: t('approved'), v: stats.approved },
           { l: t('onReview'), v: stats.review },
-          { l: t('totalWithdrawn'), v: '$' + stats.withdrawn.toFixed(2) }
+          { l: t('totalWithdrawn'), v: '        ].map((s) => (
+          <div key={s.l} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
+            <p className="text-sm text-gray-500">{s.l}</p>
+            <p className="text-2xl font-bold">{s.v}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <h2 className="mb-4 font-bold">📊 {t('weeklyEarnings')}</h2>
+          <div className="flex h-36 items-end gap-2">
+            {week.map((d) => (
+              <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
+                <span className="text-[10px]">{d.amount.toFixed(2)}</span>
+                <div className="w-full rounded-t bg-gradient-to-t from-blue-600 to-cyan-400 transition-all" style={{ height: (d.amount / max) * 100 + '%' }} />
+                <span className="text-[10px] text-gray-500">{d.day}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <h2 className="mb-3 font-bold">🕘 {t('recentActivity')}</h2>
+          {recent.length === 0 && <p className="text-sm text-gray-500">{t('earnedToday')}</p>}
+          <div className="space-y-2">
+            {recent.map((x) => (
+              <div key={x.id} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800">
+                <span className="font-medium">{x.type.replace('_', ' ')}</span>
+                <span className={Number(x.amount) >= 0 ? 'font-bold text-green-600' : 'font-bold text-red-500'}>
+                  {Number(x.amount) >= 0 ? '+' : ''}{Number(x.amount).toFixed(2)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+ + stats.withdrawn.toFixed(2) },
+          { l: t('approvalRate'), v: stats.approvalRate.toFixed(1) + '%' },
+          { l: t('completedTasksCount'), v: stats.completedTasks }
         ].map((s) => (
           <div key={s.l} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
             <p className="text-sm text-gray-500">{s.l}</p>
