@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
-import { isSuperAdminEmail } from '@/lib/profile';
+import { isSuperAdminEmail, notifyBalanceChanged } from '@/lib/profile';
 
 type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'support' | 'announcements' | 'reports' | 'rules';
 
@@ -44,10 +44,10 @@ export default function Admin() {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setMe({ isAdmin: false }); setReady(true); return; }
-    const { data: p } = await supabase.from('profiles').select('is_admin, admin_permissions, email').eq('id', user.id).maybeSingle();
+    const { data: p, error: pErr } = await supabase.from('profiles').select('is_admin, admin_permissions, email').eq('id', user.id).maybeSingle();
+    if (pErr) console.error('[admin] profile fetch:', pErr.message);
     const isSuper = (!!p && (p.is_admin || p.email === 'mdleyon611@gmail.com')) || isSuperAdminEmail(user.email);
     const perms: string[] = isSuper ? PERMS : (p?.admin_permissions || []);
-    if (isSuper && p && !p.is_admin) await supabase.from('profiles').update({ is_admin: true }).eq('id', user.id);
     setMe({ isAdmin: isSuper || perms.length > 0, isSuper, perms });
     if (!isSuper && perms.length === 0) { setReady(true); return; }
 
@@ -97,35 +97,34 @@ export default function Admin() {
 
   async function completeWd(id: string) {
     if (!confirm('Payment sent? Status will be marked Complete.')) return;
-    await supabase.from('withdrawals').update({ status: 'complete' }).eq('id', id);
+    const { error } = await supabase.rpc('admin_complete_withdrawal', { p_id: id });
+    if (error) return alert('❌ ' + error.message);
     load();
   }
   async function rejectWd(id: string) {
     const reason = prompt('Reject reason (funds will be refunded to user balance):');
     if (!reason) return;
-    const wd = withdrawals.find((x) => x.id === id);
-    await supabase.from('withdrawals').update({ status: 'rejected', reason }).eq('id', id);
-    const { data: p } = await supabase.from('profiles').select('balance').eq('id', wd.user).single();
-    await supabase.from('profiles').update({ balance: Number(p?.balance || 0) + Number(wd.amount) }).eq('id', wd.user);
-    await supabase.from('transactions').insert({ user: wd.user, type: 'withdraw_refund', amount: wd.amount, note: reason });
+    const { error } = await supabase.rpc('admin_reject_withdrawal', { p_id: id, p_reason: reason });
+    if (error) return alert('❌ ' + error.message);
+    notifyBalanceChanged();
     load();
   }
   async function verifyFund(id: string) {
-    if (!confirm('Verified on-chain? Balance will be added.')) return;
-    const f = funds.find((x) => x.id === id);
-    await supabase.from('add_fund_requests').update({ status: 'verified' }).eq('id', id);
-    const { data: p } = await supabase.from('profiles').select('balance').eq('id', f.user).single();
-    await supabase.from('profiles').update({ balance: Number(p?.balance || 0) + Number(f.amount) }).eq('id', f.user);
-    await supabase.from('transactions').insert({ user: f.user, type: 'add_fund', amount: f.amount, note: f.tx_hash });
+    if (!confirm('Verified on-chain? Balance will be added atomically.')) return;
+    const { error } = await supabase.rpc('admin_verify_add_fund', { p_id: id });
+    if (error) return alert('❌ ' + error.message);
+    notifyBalanceChanged();
     load();
   }
   async function rejectFund(id: string) {
-    await supabase.from('add_fund_requests').update({ status: 'rejected' }).eq('id', id);
+    const { error } = await supabase.rpc('admin_reject_add_fund', { p_id: id });
+    if (error) return alert('❌ ' + error.message);
     load();
   }
   async function setStatus(u: any, status: string) {
     const reason = status === 'active' ? '' : prompt('Reason for marking ' + status + ':') || '';
-    await supabase.from('profiles').update({ status, status_reason: reason }).eq('id', u.id);
+    const { error } = await supabase.rpc('admin_set_user_status', { p_user: u.id, p_status: status, p_reason: reason });
+    if (error) return alert('❌ ' + error.message);
     load();
   }
   async function adjustBalance(u: any) {
@@ -134,24 +133,24 @@ export default function Admin() {
     const amt = Number(raw);
     if (isNaN(amt) || amt === 0) return;
     const note = prompt('Audit note (required):') || '';
-    const { data: p } = await supabase.from('profiles').select('balance').eq('id', u.id).single();
-    const next = Number(p?.balance || 0) + amt;
-    if (next < 0) return alert('Balance cannot go negative.');
-    await supabase.from('profiles').update({ balance: next }).eq('id', u.id);
-    await supabase.from('transactions').insert({ user: u.id, type: 'admin_adjust', amount: amt, note: 'Admin: ' + note });
+    const { error } = await supabase.rpc('admin_adjust_balance', { p_user: u.id, p_amount: amt, p_note: note });
+    if (error) return alert('❌ ' + error.message);
+    notifyBalanceChanged();
     load();
   }
   async function togglePerm(u: any, perm: string) {
     if (!me?.isSuper) return;
     const current: string[] = u.admin_permissions || [];
     const next = current.includes(perm) ? current.filter((x) => x !== perm) : [...current, perm];
-    await supabase.from('profiles').update({ admin_permissions: next }).eq('id', u.id);
+    const { error } = await supabase.rpc('admin_set_permissions', { p_user: u.id, p_perms: next });
+    if (error) return alert('❌ ' + error.message);
     load();
   }
   async function sendReply(ticketId: string) {
     const msg = replyMap[ticketId];
     if (!msg) return;
-    await supabase.from('support_replies').insert({ ticket_id: ticketId, message: msg, from_admin: true });
+    const { error } = await supabase.from('support_replies').insert({ ticket_id: ticketId, message: msg, from_admin: true });
+    if (error) return alert('❌ ' + error.message);
     await supabase.from('support_tickets').update({ status: 'answered' }).eq('id', ticketId);
     setReplyMap({ ...replyMap, [ticketId]: '' });
     load();
@@ -163,13 +162,15 @@ export default function Admin() {
   async function postAnn(e: any) {
     e.preventDefault();
     if (!annText) return;
-    await supabase.from('announcements').insert({ message: annText });
+    const { error } = await supabase.rpc('admin_post_announcement', { p_message: annText });
+    if (error) return alert('❌ ' + error.message);
     setAnnText('');
     load();
   }
   async function saveRules(e: any) {
     e.preventDefault();
-    await supabase.from('settings').upsert({ key: 'rules', value: rules });
+    const { error } = await supabase.rpc('admin_set_rules', { p_rules: rules });
+    if (error) return alert('❌ ' + error.message);
     alert('✅ Rules saved');
   }
 
