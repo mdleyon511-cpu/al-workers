@@ -17,7 +17,10 @@ function parseLinks(task: Task): { instruction: string; url: string }[] {
 
 export default function FindTask() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [sort, setSort] = useState('new');
+  const [sort, setSort] = useState('newest');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [submittedTasks, setSubmittedTasks] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [shotFile, setShotFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
@@ -32,10 +35,32 @@ export default function FindTask() {
     try {
       const supabase = createClient();
       let q = supabase.from('tasks').select('*, profiles!tasks_poster_fkey(username)').eq('status', 'active');
-      if (sort === 'price') q = q.order('price', { ascending: false });
+      if (selectedCategory !== 'all') q = q.eq('category', selectedCategory);
+      if (searchTerm.trim()) q = q.ilike('title', '%' + searchTerm.trim() + '%');
+      if (sort === 'paying') q = q.order('price', { ascending: false }).order('created_at', { ascending: false });
       else q = q.order('created_at', { ascending: false });
-      const { data } = await q;
-      setTasks(data || []);
+      const { data, error } = await q;
+      if (error) throw error;
+      const rows = data || [];
+      if (sort === 'slots') {
+        rows.sort((a, b) => (Number(b.workers || 0) - Number(b.filled || 0)) - (Number(a.workers || 0) - Number(a.filled || 0)));
+      }
+      setTasks(rows);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setMyId(user.id);
+        const { data: mine, error: mineError } = await supabase.from('submissions')
+          .select('task_id, status').eq('worker', user.id).in('status', ['on_review', 'approved']);
+        if (mineError) console.error('[find-task] submission check:', mineError.message);
+        else {
+          const current: Record<string, string> = {};
+          (mine || []).forEach((item) => { current[item.task_id] = item.status; });
+          setSubmittedTasks(current);
+        }
+      } else {
+        setMyId('');
+        setSubmittedTasks({});
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   }
@@ -52,7 +77,7 @@ export default function FindTask() {
       } catch (e) { console.error(e); }
       load();
     })();
-  }, [sort]);
+  }, [sort, selectedCategory, searchTerm]);
 
   function pickFile(e: any) {
     const f = e.target.files && e.target.files[0];
@@ -81,6 +106,7 @@ export default function FindTask() {
 
   async function submit(task: Task) {
     setMsg('');
+    if (submittedTasks[task.id]) { setMsg('❌ ' + t('alreadySubmitted')); return; }
     try {
       let url = '';
       if (shotFile) {
@@ -91,6 +117,7 @@ export default function FindTask() {
       const { error } = await supabase.rpc('submit_task', { p_task: task.id, p_screenshot: url, p_text: text });
       if (error) { setMsg('❌ ' + error.message); return; }
       setMsg('✅ ' + t('proofSubmitted'));
+      setSubmittedTasks((current) => ({ ...current, [task.id]: 'on_review' }));
       if (preview) URL.revokeObjectURL(preview);
       setShotFile(null); setPreview(''); setText('');
       load();
@@ -101,13 +128,34 @@ export default function FindTask() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">🔍 {t('findTask')}</h1>
-        <select value={sort} onChange={(e) => setSort(e.target.value)}
+        <select aria-label={t('sortBy')} value={sort} onChange={(e) => setSort(e.target.value)}
           className="rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700">
-          <option value="new">Newest first</option>
-          <option value="price">Highest paying first</option>
+          <option value="newest">{t('newestFirst')}</option>
+          <option value="paying">{t('highestPaying')}</option>
+          <option value="slots">{t('mostSlotsLeft')}</option>
         </select>
+      </div>
+      <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+        placeholder={t('searchByTitle')} aria-label={t('searchByTitle')}
+        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900" />
+      <div className="flex flex-wrap gap-2">
+        {[
+          { value: 'all', label: t('allCategories') },
+          { value: 'youtube', label: t('categoryYoutube') },
+          { value: 'facebook', label: t('categoryFacebook') },
+          { value: 'telegram', label: t('categoryTelegram') },
+          { value: 'website_visit', label: t('categoryWebsiteVisit') },
+          { value: 'app_install', label: t('categoryAppInstall') },
+          { value: 'social_media', label: t('categorySocialMedia') },
+          { value: 'other', label: t('categoryOther') }
+        ].map((item) => (
+          <button key={item.value} type="button" onClick={() => setSelectedCategory(item.value)}
+            className={'rounded-full border px-3 py-1.5 text-xs font-semibold transition ' + (selectedCategory === item.value ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300')}>
+            {item.label}
+          </button>
+        ))}
       </div>
 
       {tasks.length === 0 && <p className="text-gray-500">No active tasks right now.</p>}
@@ -121,6 +169,7 @@ export default function FindTask() {
               <span className="rounded-full bg-green-100 px-3 py-0.5 text-sm font-bold text-green-700 dark:bg-green-900 dark:text-green-300">
                 💰 {task.price} USDT
               </span>
+              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">{t(({ youtube: 'categoryYoutube', facebook: 'categoryFacebook', telegram: 'categoryTelegram', website_visit: 'categoryWebsiteVisit', app_install: 'categoryAppInstall', social_media: 'categorySocialMedia' } as Record<string, string>)[task.category] || 'categoryOther')}</span>
               <span className="text-sm text-gray-500">Slots: {task.filled}/{task.workers}</span>
               <span className="text-sm text-gray-500">by @{task.profiles?.username}</span>
               <button onClick={() => setOpen(open === task.id ? null : task.id)}
@@ -149,6 +198,8 @@ export default function FindTask() {
                 </div>
                 {task.poster === myId ? (
                   <p className="text-sm text-orange-500">This is your own task — you cannot submit to it.</p>
+                ) : submittedTasks[task.id] ? (
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">{t('alreadySubmitted')}</p>
                 ) : (
                   <div className="space-y-2">
                     {task.proof_screenshot && (
@@ -165,7 +216,7 @@ export default function FindTask() {
                       <textarea placeholder="Write your text proof" value={text} onChange={(e) => setText(e.target.value)} rows={3}
                         className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
                     )}
-                    <button onClick={() => submit(task)} disabled={uploading}
+                    <button onClick={() => submit(task)} disabled={uploading || !!submittedTasks[task.id]}
                       className="rounded-lg bg-gradient-to-r from-emerald-600 to-green-500 px-5 py-2 font-semibold text-white disabled:opacity-50">
                       {t('submitProof')}
                     </button>
