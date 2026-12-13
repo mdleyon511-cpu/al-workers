@@ -6,6 +6,11 @@ export function isSuperAdminEmail(email?: string | null): boolean {
   return !!email && email.toLowerCase() === SUPER_ADMIN_EMAIL;
 }
 
+/** Fire a global event so the Header balance pill refreshes immediately. */
+export function notifyBalanceChanged(): void {
+  try { window.dispatchEvent(new Event('al-balance')); } catch {}
+}
+
 function randomUsername(): string {
   return 'user' + Math.floor(100000 + Math.random() * 899999);
 }

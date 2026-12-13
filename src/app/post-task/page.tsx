@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { TASK_FEE_PERCENT } from '@/lib/constants';
+import { notifyBalanceChanged } from '@/lib/profile';
 
 export default function PostTask() {
   const [title, setTitle] = useState('');
@@ -50,6 +51,7 @@ export default function PostTask() {
     });
     setBusy(false);
     if (error) { setMsg('❌ ' + error.message); return; }
+    notifyBalanceChanged();
     setMsg('✅ Task launched! ' + grand.toFixed(2) + ' USDT deducted from your balance.');
     setTimeout(() => router.push('/my-task'), 1500);
   }

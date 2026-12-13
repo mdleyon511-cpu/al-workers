@@ -9,6 +9,7 @@ import ThemeToggle from './ThemeToggle';
 export default function Header({ onMenu }: { onMenu: () => void }) {
   const [session, setSession] = useState<any>(null);
   const [balance, setBalance] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
   const { lang, setLang, t } = useLang();
   const router = useRouter();
 
@@ -24,20 +25,28 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Global event: any page that changes a balance fires 'al-balance'
+  useEffect(() => {
+    const handler = () => setTick((x) => x + 1);
+    window.addEventListener('al-balance', handler);
+    return () => window.removeEventListener('al-balance', handler);
+  }, []);
+
   useEffect(() => {
     if (!session) { setBalance(null); return; }
     const supabase = createClient();
     let active = true;
     async function load() {
       try {
-        const { data } = await supabase.from('profiles').select('balance').eq('id', session.user.id).maybeSingle();
+        const { data, error } = await supabase.from('profiles').select('balance').eq('id', session.user.id).maybeSingle();
+        if (error) { console.error('[Header] balance:', error.message); return; }
         if (active && data) setBalance(Number(data.balance));
-      } catch (e) { console.error(e); }
+      } catch (e) { console.error('[Header] balance failed:', e); }
     }
     load();
     const iv = setInterval(load, 15000);
     return () => { active = false; clearInterval(iv); };
-  }, [session]);
+  }, [session, tick]);
 
   async function logout() {
     const supabase = createClient();

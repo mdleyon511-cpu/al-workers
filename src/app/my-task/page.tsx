@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
-import { ensureProfile } from '@/lib/profile';
+import { ensureProfile, notifyBalanceChanged } from '@/lib/profile';
 
 export default function MyTask() {
   const [subs, setSubs] = useState<any[]>([]);
@@ -34,6 +34,7 @@ export default function MyTask() {
     const supabase = createClient();
     const { error } = await supabase.rpc('approve_submission', { p_submission: id });
     if (error) return alert(error.message);
+    notifyBalanceChanged();
     location.reload();
   }
 
