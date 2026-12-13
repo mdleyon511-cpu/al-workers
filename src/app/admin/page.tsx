@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
+import { isSuperAdminEmail } from '@/lib/profile';
 
 type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'support' | 'announcements' | 'reports' | 'rules';
 
@@ -44,7 +45,7 @@ export default function Admin() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setMe({ isAdmin: false }); setReady(true); return; }
     const { data: p } = await supabase.from('profiles').select('is_admin, admin_permissions, email').eq('id', user.id).maybeSingle();
-    const isSuper = !!p && (p.is_admin || p.email === 'mdleyon611@gmail.com');
+    const isSuper = (!!p && (p.is_admin || p.email === 'mdleyon611@gmail.com')) || isSuperAdminEmail(user.email);
     const perms: string[] = isSuper ? PERMS : (p?.admin_permissions || []);
     if (isSuper && p && !p.is_admin) await supabase.from('profiles').update({ is_admin: true }).eq('id', user.id);
     setMe({ isAdmin: isSuper || perms.length > 0, isSuper, perms });
