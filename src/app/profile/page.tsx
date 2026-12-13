@@ -4,9 +4,11 @@ import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile } from '@/lib/profile';
+import WorkerQualityBadge from '@/components/WorkerQualityBadge';
 
 export default function Profile() {
   const [p, setP] = useState<any>(null);
+  const [quality, setQuality] = useState({ completedTasks: 0, approvalRate: 0, verifiedPro: false });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const { t } = useLang();
@@ -20,6 +22,15 @@ export default function Profile() {
         const profile = await ensureProfile(supabase, user);
         if (!profile) throw new Error('Profile could not be loaded. Run supabase/migration-3-fix.sql in the Supabase SQL Editor, then refresh.');
         setP(profile);
+        const { data: submissions, error: submissionsError } = await supabase.from('submissions').select('status').eq('worker', user.id);
+        if (submissionsError) console.error('[profile] submission stats:', submissionsError.message);
+        else {
+          const approved = (submissions || []).filter((item) => item.status === 'approved').length;
+          const rejected = (submissions || []).filter((item) => item.status === 'rejected').length;
+          const reviewed = approved + rejected;
+          const approvalRate = reviewed > 0 ? Math.round((approved / reviewed) * 1000) / 10 : 0;
+          setQuality({ completedTasks: approved, approvalRate, verifiedPro: approved >= 5 && approvalRate >= 90 });
+        }
       } catch (e: any) {
         console.error('[profile]', e);
         setError(e?.message || 'Something went wrong');
@@ -56,7 +67,15 @@ export default function Profile() {
 
   return (
     <div className="mx-auto max-w-md">
-      <h1 className="mb-4 text-2xl font-bold">👤 {t('profile')}</h1>
+      <h1 className="mb-4 flex flex-wrap items-center gap-2 text-2xl font-bold">👤 {t('profile')} <WorkerQualityBadge verified={quality.verifiedPro} /></h1>
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <p className="text-sm text-gray-500">{t('approvalRate')}</p><p className="text-2xl font-bold">{quality.approvalRate.toFixed(1)}%</p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <p className="text-sm text-gray-500">{t('completedTasksCount')}</p><p className="text-2xl font-bold">{quality.completedTasks}</p>
+        </div>
+      </div>
       <form onSubmit={save} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
         <div>
           <label className="text-sm text-gray-500">Email</label>
