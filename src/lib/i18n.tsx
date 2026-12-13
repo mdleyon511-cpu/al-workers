@@ -45,6 +45,13 @@ const en: Dict = {
   enableBkash: 'Enable bKash', enableNagad: 'Enable Nagad',
   savePaymentSettings: 'Save payment settings', paymentSettingsSaved: 'Payment settings saved.',
   paymentSettingsError: 'Could not save payment settings.',
+  category: 'Category', allCategories: 'All categories', searchByTitle: 'Search tasks by title...', sortBy: 'Sort tasks',
+  newestFirst: 'Newest First', highestPaying: 'Highest Paying', mostSlotsLeft: 'Most Slots Left',
+  categoryYoutube: 'YouTube', categoryFacebook: 'Facebook', categoryTelegram: 'Telegram', categoryWebsiteVisit: 'Website Visit',
+  categoryAppInstall: 'App Install', categorySocialMedia: 'Social Media', categoryOther: 'Other',
+  alreadySubmitted: 'You already have a pending or approved submission for this task.',
+  approvalRate: 'Approval Rate', completedTasksCount: 'Completed Tasks', verifiedPro: 'Verified Pro',
+  notifications: 'Notifications', markAllRead: 'Mark all as read', noNotifications: 'You have no notifications yet.'
   sendToAdminNumber: 'Send to this admin number', bdtEquivalent: 'BDT equivalent',
   senderPhone: 'Sender phone number', receiverPhone: 'Receiver bKash/Nagad number',
   trxId: 'Transaction ID (TrxID)', paymentMethodUnavailable: 'This payment method is not currently available.', requestSubmitted: 'Request submitted. Admin will review it.'
@@ -92,6 +99,13 @@ const bn: Dict = {
   enableBkash: 'বিকাশ চালু করুন', enableNagad: 'নগদ চালু করুন',
   savePaymentSettings: 'পেমেন্ট সেটিংস সেভ করুন', paymentSettingsSaved: 'পেমেন্ট সেটিংস সেভ হয়েছে।',
   paymentSettingsError: 'পেমেন্ট সেটিংস সেভ করা যায়নি।',
+  category: 'ক্যাটাগরি', allCategories: 'সব ক্যাটাগরি', searchByTitle: 'টাইটেল দিয়ে টাস্ক খুঁজুন...', sortBy: 'টাস্ক সাজান',
+  newestFirst: 'নতুন আগে', highestPaying: 'সর্বোচ্চ পেমেন্ট', mostSlotsLeft: 'সবচেয়ে বেশি খালি স্লট',
+  categoryYoutube: 'ইউটিউব', categoryFacebook: 'ফেসবুক', categoryTelegram: 'টেলিগ্রাম', categoryWebsiteVisit: 'ওয়েবসাইট ভিজিট',
+  categoryAppInstall: 'অ্যাপ ইনস্টল', categorySocialMedia: 'সোশ্যাল মিডিয়া', categoryOther: 'অন্যান্য',
+  alreadySubmitted: 'এই টাস্কে আপনার একটি অপেক্ষমাণ বা অ্যাপ্রুভড সাবমিশন আছে।',
+  approvalRate: 'অ্যাপ্রুভাল রেট', completedTasksCount: 'সম্পন্ন টাস্ক', verifiedPro: 'ভেরিফায়েড প্রো',
+  notifications: 'নোটিফিকেশন', markAllRead: 'সব পড়া হয়েছে চিহ্নিত করুন', noNotifications: 'এখনো কোনো নোটিফিকেশন নেই।'
   sendToAdminNumber: 'এই অ্যাডমিন নম্বরে টাকা পাঠান', bdtEquivalent: 'BDT পরিমাণ',
   senderPhone: 'যে নম্বর থেকে পাঠিয়েছেন', receiverPhone: 'যে বিকাশ/নগদ নম্বরে টাকা নেবেন',
   trxId: 'ট্রানজেকশন ID (TrxID)', paymentMethodUnavailable: 'এই পেমেন্ট পদ্ধতিটি বর্তমানে চালু নেই।', requestSubmitted: 'রিকোয়েস্ট জমা হয়েছে। অ্যাডমিন যাচাই করবেন।'
