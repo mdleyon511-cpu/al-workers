@@ -206,7 +206,7 @@ end $$;
 create trigger profiles_protect before update on public.profiles
 for each row execute function public.protect_profile();
 
--- Post a task (escrow + 20% admin fee)
+-- Post a task (escrow + 10% admin fee)
 create function public.post_task(p_title text, p_details text, p_link text, p_price numeric, p_workers int, p_proof_screenshot boolean, p_proof_text boolean)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -216,7 +216,7 @@ begin
   if v_balance is null then raise exception 'Profile not found'; end if;
   if v_status <> 'active' then raise exception 'Your account is restricted'; end if;
   v_total := p_price * p_workers;
-  v_fee := round(v_total * 0.2, 6);
+  v_fee := round(v_total * 0.1, 6);
   if v_balance < v_total + v_fee then raise exception 'Insufficient balance'; end if;
   insert into tasks (poster, title, details, link, price, workers, fee, escrow, proof_screenshot, proof_text)
   values (auth.uid(), p_title, p_details, p_link, p_price, p_workers, v_fee, v_total + v_fee, p_proof_screenshot, p_proof_text)

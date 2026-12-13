@@ -14,7 +14,7 @@ const en: Dict = {
   referredUsers: 'Referred Users', referralLink: 'Your referral link', shareLink: 'Share this link',
   title: 'Title', details: 'Details', links: 'Task Links', linkInstruction: 'What to do at this link',
   linkUrl: 'Link URL', addAnotherLink: '+ Add Another Link', price: 'Price per task (USDT)',
-  workers: 'How many workers', totalPayment: 'Total payment (price x workers)', adminFee: 'Admin fee (20%)',
+  workers: 'How many workers', totalPayment: 'Total payment (price x workers)', adminFee: 'Admin fee (10%)',
   grandTotal: 'Total to be deducted', proofType: 'Proof type', screenshot: 'Screenshot', text: 'Text',
   screenshotInstruction: 'What exact screenshot is required?', textInstruction: 'What exact text/info is required?',
   submitProof: 'Submit proof', proofSubmitted: 'Proof submitted! Check status in My Task.',
@@ -26,7 +26,7 @@ const en: Dict = {
   subject: 'Subject', detailsLabel: 'Details', createTicket: 'Create Ticket', reply: 'Reply',
   send: 'Send', upvote: 'Upvote', downvote: 'Downvote', search: 'Search users...',
   active: 'Active', restricted: 'Restricted', suspended: 'Suspended', save: 'Save',
-  overview: 'Overview', users: 'Users', reports: 'Reports', siteRevenue: 'Site Revenue (20% fee)',
+  overview: 'Overview', users: 'Users', reports: 'Reports', siteRevenue: 'Site Revenue (10% fee)',
   recentActivity: 'Recent Activity', quickActions: 'Quick Actions', accountStatus: 'Account Status',
   earnedToday: 'Keep completing tasks to grow your balance!', language: 'Language'
 };
@@ -42,7 +42,7 @@ const bn: Dict = {
   referredUsers: 'রেফার করা ইউজার', referralLink: 'আপনার রেফারেল লিংক', shareLink: 'এই লিংক শেয়ার করুন',
   title: 'টাইটেল', details: 'বিস্তারিত', links: 'টাস্ক লিংক', linkInstruction: 'এই লিংকে কী করতে হবে',
   linkUrl: 'লিংক URL', addAnotherLink: '+ আরেকটি লিংক যোগ করুন', price: 'প্রতি কাজের দাম (USDT)',
-  workers: 'কতজন কাজ করবে', totalPayment: 'মোট পেমেন্ট (দাম × সংখ্যা)', adminFee: 'অ্যাডমিন ফি (২০%)',
+  workers: 'কতজন কাজ করবে', totalPayment: 'মোট পেমেন্ট (দাম × সংখ্যা)', adminFee: 'অ্যাডমিন ফি (১০%)',
   grandTotal: 'সর্বমোট কাটা হবে', proofType: 'প্রমাণের ধরন', screenshot: 'স্ক্রিনশট', text: 'টেক্সট',
   screenshotInstruction: 'কী স্ক্রিনশট লাগবে ঠিক তা লিখুন?', textInstruction: 'কী টেক্সট/তথ্য লাগবে লিখুন?',
   submitProof: 'প্রমাণ জমা দিন', proofSubmitted: 'প্রমাণ জমা হয়েছে! My Task-এ স্ট্যাটাস দেখুন।',
@@ -54,7 +54,7 @@ const bn: Dict = {
   subject: 'বিষয়', detailsLabel: 'বিস্তারিত', createTicket: 'টিকেট তৈরি করুন', reply: 'রিপ্লাই',
   send: 'পাঠান', upvote: 'সাপোর্ট', downvote: 'না', search: 'ইউজার খুঁজুন...',
   active: 'সক্রিয়', restricted: 'সীমিত', suspended: 'স্থগিত', save: 'সেভ',
-  overview: 'সারসংক্ষেপ', users: 'ইউজার', reports: 'রিপোর্ট', siteRevenue: 'সাইট আয় (২০% ফি)',
+  overview: 'সারসংক্ষেপ', users: 'ইউজার', reports: 'রিপোর্ট', siteRevenue: 'সাইট আয় (১০% ফি)',
   recentActivity: 'সাম্প্রতিক কার্যক্রম', quickActions: 'দ্রুত অ্যাকশন', accountStatus: 'অ্যাকাউন্ট স্ট্যাটাস',
   earnedToday: 'টাস্ক করতে থাকুন, ব্যালেন্স বাড়ান!', language: 'ভাষা'
 };

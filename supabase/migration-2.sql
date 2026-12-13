@@ -77,7 +77,7 @@ begin
   if v_balance is null then raise exception 'Profile not found'; end if;
   if v_status <> 'active' then raise exception 'Your account is restricted'; end if;
   v_total := p_price * p_workers;
-  v_fee := round(v_total * 0.2, 6);
+  v_fee := round(v_total * 0.1, 6);
   if v_balance < v_total + v_fee then raise exception 'Insufficient balance'; end if;
   v_first := coalesce((p_links -> 0 ->> 'url'), '');
   insert into tasks (poster, title, details, link, links, price, workers, fee, escrow, proof_screenshot, proof_text, proof_screenshot_instruction, proof_text_instruction)
