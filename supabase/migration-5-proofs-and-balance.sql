@@ -223,7 +223,7 @@ drop policy if exists "proofs upload" on storage.objects;
 drop policy if exists "proofs delete" on storage.objects;
 create policy "proofs public read" on storage.objects for select using (bucket_id = 'proofs');
 create policy "proofs upload" on storage.objects for insert to authenticated with check (bucket_id = 'proofs');
-create policy "proofs delete" on storage.objects for delete to authenticated with check (bucket_id = 'proofs');
+create policy "proofs delete" on storage.objects for delete to authenticated using (bucket_id = 'proofs');
 
 -- =====================================================
 -- 4) GRANTS
