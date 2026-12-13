@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+export const SUPER_ADMIN_EMAIL = 'mdleyon611@gmail.com';
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  return !!email && email.toLowerCase() === SUPER_ADMIN_EMAIL;
+}
+
 function randomUsername(): string {
   return 'user' + Math.floor(100000 + Math.random() * 899999);
 }
@@ -12,7 +18,7 @@ export async function ensureProfile(
   try {
     const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (data) return data;
-    if (error && error.code !== 'PGRST116') console.error(error);
+    if (error) console.error('[ensureProfile] select error:', error.message, error.code);
     const toInsert = {
       id: user.id,
       email: user.email || '',
@@ -22,12 +28,12 @@ export async function ensureProfile(
     };
     const { data: created, error: insertError } = await supabase.from('profiles').insert(toInsert).select().single();
     if (insertError) {
-      console.error(insertError);
+      console.error('[ensureProfile] insert error:', insertError.message, insertError.code);
       return null;
     }
     return created;
   } catch (e) {
-    console.error('ensureProfile failed', e);
+    console.error('[ensureProfile] failed:', e);
     return null;
   }
 }

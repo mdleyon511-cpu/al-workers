@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
+import { isSuperAdminEmail } from '@/lib/profile';
 
 const icons: Record<string, string> = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h14V10',
@@ -49,13 +50,15 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
     const supabase = createClient();
     (async () => {
       try {
-        const { data } = await supabase.from('profiles').select('is_admin, admin_permissions').eq('id', session.user.id).maybeSingle();
+        const { data, error } = await supabase.from('profiles').select('is_admin, admin_permissions').eq('id', session.user.id).maybeSingle();
+        if (error) console.error('[Sidebar] profile fetch:', error.message);
         setProfile(data || null);
-      } catch (e) { console.error(e); setProfile(null); }
+      } catch (e) { console.error('[Sidebar] profile fetch failed:', e); setProfile(null); }
     })();
   }, [session]);
 
-  const isSuperOrSubAdmin =
+  const isAdmin =
+    isSuperAdminEmail(session?.user?.email) ||
     !!profile && (profile.is_admin || (Array.isArray(profile.admin_permissions) && profile.admin_permissions.length > 0));
 
   const main = [
@@ -102,7 +105,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
               {t('rules')}
             </Link>
           )}
-          {isSuperOrSubAdmin && (
+          {isAdmin && (
             <Link href="/admin" onClick={onClose}
               className={'mt-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-bold transition-colors ' + (pathname === '/admin' ? 'bg-red-600 text-white' : 'text-red-600 hover:bg-red-50 dark:hover:bg-red-950')}>
               <Icon path={icons.admin} />

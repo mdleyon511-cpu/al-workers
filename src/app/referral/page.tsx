@@ -10,6 +10,7 @@ export default function Referral() {
   const [referred, setReferred] = useState<any[]>([]);
   const [bonuses, setBonuses] = useState<any[]>([]);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
   const { t } = useLang();
 
   useEffect(() => {
@@ -19,18 +20,32 @@ export default function Referral() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
         const p = await ensureProfile(supabase, user);
+        if (!p) throw new Error('Profile could not be loaded. Run supabase/migration-3-fix.sql in the Supabase SQL Editor, then refresh.');
         setProfile(p);
-        if (!p) return;
         const [refs, tx] = await Promise.all([
           supabase.from('profiles').select('username, name, created_at').eq('referred_by', p.id).order('created_at', { ascending: false }),
           supabase.from('transactions').select('amount, created_at').eq('user', p.id).eq('type', 'referral_bonus')
         ]);
+        if (refs.error) console.error('[referral] refs:', refs.error.message);
+        if (tx.error) console.error('[referral] tx:', tx.error.message);
         setReferred(refs.data || []);
         setBonuses(tx.data || []);
-      } catch (e) { console.error(e); }
+      } catch (e: any) {
+        console.error('[referral]', e);
+        setError(e?.message || 'Something went wrong');
+      }
     })();
   }, []);
 
+  if (error) {
+    return (
+      <div className="rounded-xl bg-red-50 p-6 dark:bg-red-950">
+        <h2 className="text-lg font-bold text-red-700 dark:text-red-300">⚠️ Could not load referral data</h2>
+        <p className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>
+        <button onClick={() => location.reload()} className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Retry</button>
+      </div>
+    );
+  }
   if (!profile) return <SkeletonPage />;
 
   const link = typeof window !== 'undefined' ? window.location.origin + '/signup?ref=' + profile.referral_code : '';

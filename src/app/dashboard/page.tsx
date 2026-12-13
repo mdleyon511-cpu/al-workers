@@ -23,6 +23,7 @@ export default function Dashboard() {
         if (!user || !active) return;
         const p = await ensureProfile(supabase, user);
         if (!active) return;
+        if (!p) throw new Error('Profile could not be loaded. The database fix SQL may not have been run yet — see migration-3-fix.sql, then refresh this page.');
         setProfile(p);
 
         const [subs, wd, tx] = await Promise.all([
@@ -30,6 +31,9 @@ export default function Dashboard() {
           supabase.from('withdrawals').select('amount, status').eq('user', user.id),
           supabase.from('transactions').select('amount, type, note, created_at').eq('user', user.id).gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()).order('created_at', { ascending: false })
         ]);
+        if (subs.error) console.error('[dashboard] submissions:', subs.error.message);
+        if (wd.error) console.error('[dashboard] withdrawals:', wd.error.message);
+        if (tx.error) console.error('[dashboard] transactions:', tx.error.message);
 
         if (!active) return;
         const subsData = subs.data || [];
@@ -52,13 +56,22 @@ export default function Dashboard() {
         }
         setWeek(days);
       } catch (e: any) {
+        console.error('[dashboard]', e);
         if (active) setError(e?.message || 'Something went wrong');
       }
     })();
     return () => { active = false; };
   }, []);
 
-  if (error) return <p className="font-semibold text-red-600">{error}</p>;
+  if (error) {
+    return (
+      <div className="rounded-xl bg-red-50 p-6 dark:bg-red-950">
+        <h2 className="text-lg font-bold text-red-700 dark:text-red-300">⚠️ Could not load your profile</h2>
+        <p className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>
+        <button onClick={() => location.reload()} className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Retry</button>
+      </div>
+    );
+  }
   if (!profile || !stats) return <SkeletonPage />;
 
   const max = Math.max(...week.map((w) => w.amount), 0.01);
@@ -89,7 +102,7 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm opacity-80">{t('balance')}</p>
-            <h1 className="text-4xl font-extrabold">${Number(profile.balance).toFixed(2)} <span className="text-lg font-semibold opacity-80">USDT</span></h1>
+            <h1 className="text-4xl font-extrabold">{'$' + Number(profile.balance).toFixed(2)} <span className="text-lg font-semibold opacity-80">USDT</span></h1>
             <p className="mt-1 text-sm opacity-90">Hi, {profile.name} (@{profile.username})</p>
           </div>
           <span className={'rounded-full px-4 py-1.5 text-sm font-bold ' + statusBadge[profile.status]}>{t(profile.status) || profile.status}</span>

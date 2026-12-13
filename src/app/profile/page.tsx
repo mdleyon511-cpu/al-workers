@@ -8,6 +8,7 @@ import { ensureProfile } from '@/lib/profile';
 export default function Profile() {
   const [p, setP] = useState<any>(null);
   const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
   const { t } = useLang();
 
   useEffect(() => {
@@ -17,11 +18,24 @@ export default function Profile() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
         const profile = await ensureProfile(supabase, user);
+        if (!profile) throw new Error('Profile could not be loaded. Run supabase/migration-3-fix.sql in the Supabase SQL Editor, then refresh.');
         setP(profile);
-      } catch (e) { console.error(e); setP(null); }
+      } catch (e: any) {
+        console.error('[profile]', e);
+        setError(e?.message || 'Something went wrong');
+      }
     })();
   }, []);
 
+  if (error) {
+    return (
+      <div className="rounded-xl bg-red-50 p-6 dark:bg-red-950">
+        <h2 className="text-lg font-bold text-red-700 dark:text-red-300">⚠️ Could not load your profile</h2>
+        <p className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>
+        <button onClick={() => location.reload()} className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Retry</button>
+      </div>
+    );
+  }
   if (!p) return <SkeletonPage />;
 
   async function save(e: any) {
@@ -29,11 +43,11 @@ export default function Profile() {
     setMsg('');
     try {
       const supabase = createClient();
-      const { error } = await supabase.from('profiles').update({
+      const { error: upError } = await supabase.from('profiles').update({
         name: p.name, username: p.username, country: p.country, city: p.city,
         occupation: p.occupation, main_device: p.main_device, language: p.language
       }).eq('id', p.id);
-      if (error) { setMsg('❌ ' + error.message); return; }
+      if (upError) { setMsg('❌ ' + upError.message); return; }
       setMsg('✅ Profile saved!');
     } catch (e: any) { setMsg('❌ ' + (e?.message || 'Error')); }
   }
