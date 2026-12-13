@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { notifyBalanceChanged } from '@/lib/profile';
+import AutoApproveBadge from '@/components/AutoApproveBadge';
 
-export default function ProofReview({ subs, onChanged }: { subs: any[]; onChanged: () => void }) {
+export default function ProofReview({ tasks, subs, onChanged }: { tasks: any[]; subs: any[]; onChanged: () => void }) {
   const [zoom, setZoom] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [taskBusyId, setTaskBusyId] = useState('');
   const { t } = useLang();
 
   async function approve(id: string) {
@@ -29,6 +31,41 @@ export default function ProofReview({ subs, onChanged }: { subs: any[]; onChange
       if (error) { alert('❌ ' + error.message); return; }
       onChanged();
     } finally { setBusyId(''); }
+  }
+
+  async function changeTaskPause(taskId: string, paused: boolean) {
+    setTaskBusyId(taskId);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc('set_task_paused', {
+        p_task: taskId,
+        p_paused: paused
+      });
+      if (error) { alert('❌ ' + error.message); return; }
+      onChanged();
+    } finally {
+      setTaskBusyId('');
+    }
+  }
+
+  async function cancelTask(task: any) {
+    const unusedSlots = Math.max(0, Number(task.workers) - Number(task.filled));
+    if (unusedSlots <= 0) return;
+    if (!confirm(t('confirmCancelTask'))) return;
+
+    setTaskBusyId(task.id);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc('cancel_and_refund_task', {
+        p_task: task.id
+      });
+      if (error) { alert('❌ ' + error.message); return; }
+      notifyBalanceChanged();
+      alert(t('taskCancelled') + ' ' + Number(data || 0).toFixed(2) + ' USDT');
+      onChanged();
+    } finally {
+      setTaskBusyId('');
+    }
   }
 
   async function report(sub: any) {
@@ -57,6 +94,48 @@ export default function ProofReview({ subs, onChanged }: { subs: any[]; onChange
 
   return (
     <div className="space-y-3">
+      {tasks.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-bold">{t('managePostedTasks')}</h2>
+          {tasks.map((task) => {
+            const unusedSlots = Math.max(0, Number(task.workers) - Number(task.filled));
+            const pendingCount = subs.filter((sub) => sub.task_id === task.id && sub.status === 'on_review').length;
+            return (
+              <div key={task.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold">{task.title}</h3>
+                  <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold dark:bg-gray-800">{t(task.status) || task.status}</span>
+                  <span className="text-xs text-gray-500">{t('remainingSlots')}: {unusedSlots}/{task.workers}</span>
+                  <span className="text-xs text-gray-500">💰 {task.price} USDT</span>
+                </div>
+                {task.status === 'cancelled' && pendingCount > 0 && (
+                  <p className="mt-2 text-xs text-amber-600">{t('cancelledPendingReview')}</p>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {task.status === 'active' && (
+                    <button disabled={taskBusyId === task.id} onClick={() => changeTaskPause(task.id, true)}
+                      className="rounded-lg border border-amber-500 px-3 py-1.5 text-sm font-semibold text-amber-700 disabled:opacity-50 dark:text-amber-300">
+                      {t('pauseTask')}
+                    </button>
+                  )}
+                  {task.status === 'paused' && (
+                    <button disabled={taskBusyId === task.id} onClick={() => changeTaskPause(task.id, false)}
+                      className="rounded-lg border border-blue-500 px-3 py-1.5 text-sm font-semibold text-blue-700 disabled:opacity-50 dark:text-blue-300">
+                      {t('resumeTask')}
+                    </button>
+                  )}
+                  {(task.status === 'active' || task.status === 'paused') && unusedSlots > 0 && (
+                    <button disabled={taskBusyId === task.id} onClick={() => cancelTask(task)}
+                      className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
+                      {t('cancelAndRefund')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
       {subs.length === 0 && <p className="text-gray-500">{t('noSubmissions')}</p>}
       {subs.map((s) => (
         <div key={s.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
@@ -65,6 +144,7 @@ export default function ProofReview({ subs, onChanged }: { subs: any[]; onChange
             <span className="text-sm text-gray-500">👤 @{s.profiles?.username || 'worker'}</span>
             <span className="text-sm text-gray-500">💰 {s.tasks?.price} USDT</span>
             <span className="ml-auto rounded-full bg-gray-100 px-3 py-0.5 text-sm font-semibold dark:bg-gray-800">{badge[s.status] || s.status}</span>
+            {s.status === 'on_review' && <AutoApproveBadge createdAt={s.created_at} />}
           </div>
           <div className="mt-3 space-y-2">
             {s.screenshot_url && (
@@ -80,6 +160,7 @@ export default function ProofReview({ subs, onChanged }: { subs: any[]; onChange
               </div>
             )}
             {s.status === 'rejected' && s.reject_reason && <p className="text-sm text-red-600">{t('rejectReason')}: {s.reject_reason}</p>}
+            {s.tasks?.status === 'cancelled' && s.status === 'on_review' && <p className="text-xs text-amber-600">{t('cancelledPendingReview')}</p>}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {s.status === 'on_review' && (

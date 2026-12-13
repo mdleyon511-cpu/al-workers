@@ -31,7 +31,23 @@ const en: Dict = {
   earnedToday: 'Keep completing tasks to grow your balance!', language: 'Language',
   postedTasks: 'My Posted Tasks & Submitted Proofs', uploadScreenshot: 'Upload screenshot',
   uploading: 'Uploading...', fileTooLarge: 'File must be under 5 MB', invalidFile: 'Please choose an image file',
-  screenshotProof: 'Screenshot proof', noSubmissions: 'No submissions yet.'
+  screenshotProof: 'Screenshot proof', noSubmissions: 'No submissions yet.',
+  managePostedTasks: 'Manage posted tasks', remainingSlots: 'Unused slots',
+  pauseTask: 'Pause task', resumeTask: 'Resume task', cancelAndRefund: 'Cancel & refund',
+  confirmCancelTask: 'Cancel this task and refund its unused slots?',
+  taskCancelled: 'Task cancelled. Refund issued:', cancelledPendingReview: 'Existing pending proofs remain reviewable.',
+  paused: 'Paused', cancelled: 'Cancelled', closed: 'Closed',
+  autoApprovesIn: 'Auto-approves in', autoApprovalDue: 'Auto-approval due',
+  dayShort: 'd', hourShort: 'h', minuteShort: 'm',
+  paymentSettings: 'Payment Config', paymentMethod: 'Payment method',
+  usdtBep20: 'USDT (BEP-20)', bkash: 'bKash', nagad: 'Nagad',
+  usdtBdtRate: 'BDT per 1 USDT', bkashNumber: 'Admin bKash number', nagadNumber: 'Admin Nagad number',
+  enableBkash: 'Enable bKash', enableNagad: 'Enable Nagad',
+  savePaymentSettings: 'Save payment settings', paymentSettingsSaved: 'Payment settings saved.',
+  paymentSettingsError: 'Could not save payment settings.',
+  sendToAdminNumber: 'Send to this admin number', bdtEquivalent: 'BDT equivalent',
+  senderPhone: 'Sender phone number', receiverPhone: 'Receiver bKash/Nagad number',
+  trxId: 'Transaction ID (TrxID)', paymentMethodUnavailable: 'This payment method is not currently available.', requestSubmitted: 'Request submitted. Admin will review it.'
 };
 
 const bn: Dict = {
@@ -62,7 +78,23 @@ const bn: Dict = {
   earnedToday: 'টাস্ক করতে থাকুন, ব্যালেন্স বাড়ান!', language: 'ভাষা',
   postedTasks: 'আমার দেওয়া টাস্ক ও জমা পড়া প্রমাণ', uploadScreenshot: 'স্ক্রিনশট আপলোড করুন',
   uploading: 'আপলোড হচ্ছে...', fileTooLarge: 'ফাইল ৫ MB-এর কম হতে হবে', invalidFile: 'অনুগ্রহ করে একটি ছবি ফাইল দিন',
-  screenshotProof: 'স্ক্রিনশট প্রমাণ', noSubmissions: 'এখনো কোনো সাবমিশন নেই।'
+  screenshotProof: 'স্ক্রিনশট প্রমাণ', noSubmissions: 'এখনো কোনো সাবমিশন নেই।',
+  managePostedTasks: 'পোস্ট করা টাস্ক পরিচালনা করুন', remainingSlots: 'অব্যবহৃত স্লট',
+  pauseTask: 'টাস্ক বিরতি দিন', resumeTask: 'টাস্ক আবার চালু করুন', cancelAndRefund: 'বাতিল ও রিফান্ড',
+  confirmCancelTask: 'টাস্কটি বাতিল করে অব্যবহৃত স্লটের টাকা ফেরত দেবেন?',
+  taskCancelled: 'টাস্ক বাতিল হয়েছে। ফেরত দেওয়া হয়েছে:', cancelledPendingReview: 'আগে জমা দেওয়া অপেক্ষমাণ প্রমাণগুলো রিভিউ করা যাবে।',
+  paused: 'বিরতিতে', cancelled: 'বাতিল', closed: 'বন্ধ',
+  autoApprovesIn: 'স্বয়ংক্রিয়ভাবে অ্যাপ্রুভ হবে', autoApprovalDue: 'স্বয়ংক্রিয় অ্যাপ্রুভের সময় হয়েছে',
+  dayShort: 'দি', hourShort: 'ঘ', minuteShort: 'মি',
+  paymentSettings: 'পেমেন্ট কনফিগারেশন', paymentMethod: 'পেমেন্ট পদ্ধতি',
+  usdtBep20: 'USDT (BEP-20)', bkash: 'বিকাশ', nagad: 'নগদ',
+  usdtBdtRate: '১ USDT-এর BDT রেট', bkashNumber: 'অ্যাডমিন বিকাশ নম্বর', nagadNumber: 'অ্যাডমিন নগদ নম্বর',
+  enableBkash: 'বিকাশ চালু করুন', enableNagad: 'নগদ চালু করুন',
+  savePaymentSettings: 'পেমেন্ট সেটিংস সেভ করুন', paymentSettingsSaved: 'পেমেন্ট সেটিংস সেভ হয়েছে।',
+  paymentSettingsError: 'পেমেন্ট সেটিংস সেভ করা যায়নি।',
+  sendToAdminNumber: 'এই অ্যাডমিন নম্বরে টাকা পাঠান', bdtEquivalent: 'BDT পরিমাণ',
+  senderPhone: 'যে নম্বর থেকে পাঠিয়েছেন', receiverPhone: 'যে বিকাশ/নগদ নম্বরে টাকা নেবেন',
+  trxId: 'ট্রানজেকশন ID (TrxID)', paymentMethodUnavailable: 'এই পেমেন্ট পদ্ধতিটি বর্তমানে চালু নেই।', requestSubmitted: 'রিকোয়েস্ট জমা হয়েছে। অ্যাডমিন যাচাই করবেন।'
 };
 
 export const dictionaries: Record<string, Dict> = { en, bn };

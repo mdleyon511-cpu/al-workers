@@ -11,6 +11,22 @@ export function notifyBalanceChanged(): void {
   try { window.dispatchEvent(new Event('al-balance')); } catch {}
 }
 
+/** Run the 48-hour auto-approval queue in the background on authenticated page loads. */
+export function triggerAutoApprovals(supabase: SupabaseClient): void {
+  void (async () => {
+    try {
+      const { data, error } = await supabase.rpc('process_auto_approvals');
+      if (error) {
+        console.error('[auto-approvals] processing failed:', error.message);
+        return;
+      }
+      if (Number(data || 0) > 0) notifyBalanceChanged();
+    } catch (error) {
+      console.error('[auto-approvals] processing failed:', error);
+    }
+  })();
+}
+
 function randomUsername(): string {
   return 'user' + Math.floor(100000 + Math.random() * 899999);
 }

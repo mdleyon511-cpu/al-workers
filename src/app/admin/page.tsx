@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { isSuperAdminEmail, notifyBalanceChanged } from '@/lib/profile';
+import { DEFAULT_PAYMENT_CONFIG, loadPaymentConfig, type PaymentConfig } from '@/lib/payments';
 
-type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'support' | 'announcements' | 'reports' | 'rules';
+type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'support' | 'announcements' | 'reports' | 'rules' | 'payments';
 
 const ALL_TABS: { id: Tab; label: string; perm: string }[] = [
   { id: 'overview', label: '📊 Overview', perm: 'overview' },
@@ -15,7 +16,8 @@ const ALL_TABS: { id: Tab; label: string; perm: string }[] = [
   { id: 'support', label: '🎫 Support', perm: 'support' },
   { id: 'announcements', label: '📢 Announcement', perm: 'announcements' },
   { id: 'reports', label: '🚩 Reports', perm: 'reports' },
-  { id: 'rules', label: '📖 Rules', perm: 'rules' }
+  { id: 'rules', label: '📖 Rules', perm: 'rules' },
+  { id: 'payments', label: '💳 Payment Config', perm: 'payment_config' }
 ];
 
 const PERMS = ['withdrawals', 'add_fund', 'tasks', 'users', 'support', 'announcements', 'reports', 'rules'];
@@ -38,6 +40,8 @@ export default function Admin() {
   const [replyMap, setReplyMap] = useState<any>({});
   const [search, setSearch] = useState('');
   const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [paymentMessage, setPaymentMessage] = useState('');
   const { t } = useLang();
 
   async function load() {
@@ -83,6 +87,7 @@ export default function Admin() {
     setTickets(tk || []); setReplies(rp0 || []); setReports(rpAll || []);
     setAnnouncements(an || []); setVotes(vt || []);
     setRules(st?.value || '');
+    setPaymentConfig(await loadPaymentConfig(supabase));
     setReady(true);
   }
 
@@ -90,7 +95,8 @@ export default function Admin() {
 
   const allowedTabs = useMemo(() => {
     if (!me?.isAdmin) return [];
-    return ALL_TABS.filter((x) => me.isSuper || me.perms.includes(x.perm));
+    return ALL_TABS.filter((x) => me.isSuper || me.perms.includes(x.perm) ||
+      (x.id === 'payments' && (me.perms.includes('add_fund') || me.perms.includes('withdrawals'))));
   }, [me]);
 
   const supabase = createClient();
@@ -167,6 +173,24 @@ export default function Admin() {
     setAnnText('');
     load();
   }
+  async function savePaymentSettings(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPaymentMessage('');
+    const { error } = await supabase.rpc('admin_update_payment_config', {
+      p_usdt_bdt_rate: paymentConfig.usdtBdtRate,
+      p_bkash_number: paymentConfig.bkashNumber,
+      p_nagad_number: paymentConfig.nagadNumber,
+      p_bkash_enabled: paymentConfig.bkashEnabled,
+      p_nagad_enabled: paymentConfig.nagadEnabled
+    });
+    if (error) {
+      setPaymentMessage(t('paymentSettingsError') + ' ' + error.message);
+      return;
+    }
+    setPaymentMessage(t('paymentSettingsSaved'));
+    setPaymentConfig(await loadPaymentConfig(supabase));
+  }
+
   async function saveRules(e: any) {
     e.preventDefault();
     const { error } = await supabase.rpc('admin_set_rules', { p_rules: rules });
@@ -190,7 +214,7 @@ export default function Admin() {
         {allowedTabs.map((x) => (
           <button key={x.id} onClick={() => setTab(x.id)}
             className={'rounded-lg px-3 py-1.5 font-semibold transition ' + (tab === x.id ? 'bg-red-600 text-white' : 'border border-gray-300 dark:border-gray-700')}>
-            {x.label}
+            {x.id === 'payments' ? t('paymentSettings') : x.label}
           </button>
         ))}
       </div>
@@ -221,7 +245,9 @@ export default function Admin() {
                 <b>@{x.profiles?.username}</b> <span className="text-gray-500">({x.profiles?.email})</span>
                 <b className="text-green-600">{'$' + x.amount + ' USDT'}</b>
                 <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold dark:bg-gray-800">{x.status}</span>
-                <span className="break-all font-mono text-xs text-gray-500">{x.address}</span>
+                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{x.payment_method === 'bkash' ? t('bkash') : x.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</span>
+                {Number(x.bdt_amount) > 0 && <span className="text-xs text-gray-500">৳{Number(x.bdt_amount).toFixed(2)}</span>}
+                <span className="break-all font-mono text-xs text-gray-500">{x.receiver_phone || x.address}</span>
                 {x.status === 'pending' && (
                   <span className="ml-auto flex gap-2">
                     <button onClick={() => completeWd(x.id)} className="rounded-lg bg-green-600 px-3 py-1 font-semibold text-white">✅ {t('complete')}</button>
@@ -243,6 +269,9 @@ export default function Admin() {
                 <b>@{f.profiles?.username}</b>
                 <b className="text-blue-600">{'$' + f.amount + ' USDT'}</b>
                 <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold dark:bg-gray-800">{f.status}</span>
+                {f.payment_method && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{f.payment_method === 'bkash' ? t('bkash') : f.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</span>}
+                {Number(f.bdt_amount) > 0 && <span className="text-xs text-gray-500">৳{Number(f.bdt_amount).toFixed(2)}</span>}
+                {f.sender_phone && <span className="break-all font-mono text-xs text-gray-500">{t('senderPhone')}: {f.sender_phone}</span>}
                 {f.sender_address && <span className="break-all font-mono text-xs text-gray-500">from: {f.sender_address}</span>}
                 <span className="break-all font-mono text-xs text-gray-500">tx: {f.tx_hash}</span>
                 {f.status === 'pending' && (
@@ -297,6 +326,42 @@ export default function Admin() {
             </div>
           ))}
         </div>
+      )}
+
+      {tab === 'payments' && (
+        <form onSubmit={savePaymentSettings} className="max-w-2xl space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <h2 className="text-lg font-bold">{t('paymentSettings')}</h2>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{t('usdtBdtRate')}</span>
+            <input required type="number" min="0.01" step="0.01" value={paymentConfig.usdtBdtRate}
+              onChange={(e) => setPaymentConfig({ ...paymentConfig, usdtBdtRate: Number(e.target.value) })}
+              className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{t('bkashNumber')}</span>
+            <input value={paymentConfig.bkashNumber}
+              onChange={(e) => setPaymentConfig({ ...paymentConfig, bkashNumber: e.target.value })}
+              className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 font-mono dark:border-gray-700" />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={paymentConfig.bkashEnabled}
+              onChange={(e) => setPaymentConfig({ ...paymentConfig, bkashEnabled: e.target.checked })} />
+            {t('enableBkash')}
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{t('nagadNumber')}</span>
+            <input value={paymentConfig.nagadNumber}
+              onChange={(e) => setPaymentConfig({ ...paymentConfig, nagadNumber: e.target.value })}
+              className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 font-mono dark:border-gray-700" />
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" checked={paymentConfig.nagadEnabled}
+              onChange={(e) => setPaymentConfig({ ...paymentConfig, nagadEnabled: e.target.checked })} />
+            {t('enableNagad')}
+          </label>
+          {paymentMessage && <p className="text-sm font-semibold">{paymentMessage}</p>}
+          <button className="rounded-lg bg-blue-600 px-5 py-2.5 font-bold text-white">{t('savePaymentSettings')}</button>
+        </form>
       )}
 
       {tab === 'support' && (

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
-import { ensureProfile } from '@/lib/profile';
+import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 
 export default function Dashboard() {
   const [profile, setProfile] = useState<any>(null);
@@ -21,6 +21,7 @@ export default function Dashboard() {
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user || !active) return;
+        triggerAutoApprovals(supabase);
         const p = await ensureProfile(supabase, user);
         if (!active) return;
         if (!p) throw new Error('Profile could not be loaded. The database fix SQL may not have been run yet — see migration-3-fix.sql, then refresh this page.');

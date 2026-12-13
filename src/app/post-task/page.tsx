@@ -10,6 +10,7 @@ import ProofReview from '@/components/ProofReview';
 export default function PostTask() {
   const [tab, setTab] = useState<'post' | 'proofs'>('post');
   const [postedSubs, setPostedSubs] = useState<any[]>([]);
+  const [postedTasks, setPostedTasks] = useState<any[]>([]);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [links, setLinks] = useState([{ instruction: '', url: '' }]);
@@ -41,12 +42,17 @@ export default function PostTask() {
       if (!user) return;
       const p = await ensureProfile(supabase, user);
       if (!p) return;
-      const { data: myTasks } = await supabase.from('tasks').select('id').eq('poster', p.id);
-      const ids = ((myTasks || []) as any[]).map((x) => x.id);
+      const { data: myTasks } = await supabase.from('tasks')
+        .select('id, title, price, workers, filled, status, created_at')
+        .eq('poster', p.id)
+        .order('created_at', { ascending: false });
+      const taskList = myTasks || [];
+      setPostedTasks(taskList);
+      const ids = taskList.map((x) => x.id);
       if (ids.length === 0) { setPostedSubs([]); return; }
       const { data: posted } = await supabase
         .from('submissions')
-        .select('*, tasks(title, price), profiles!submissions_worker_fkey(username)')
+        .select('*, tasks(title, price, status), profiles!submissions_worker_fkey(username)')
         .in('task_id', ids)
         .order('created_at', { ascending: false });
       setPostedSubs(posted || []);
@@ -98,7 +104,7 @@ export default function PostTask() {
         </button>
       </div>
 
-      {tab === 'proofs' && <ProofReview subs={postedSubs} onChanged={loadPosted} />}
+      {tab === 'proofs' && <ProofReview tasks={postedTasks} subs={postedSubs} onChanged={loadPosted} />}
 
       {tab === 'post' && (
       <form onSubmit={post} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">

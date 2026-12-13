@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
-import { ensureProfile } from '@/lib/profile';
+import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import ProofReview from '@/components/ProofReview';
+import AutoApproveBadge from '@/components/AutoApproveBadge';
 
 export default function MyTask() {
   const [mySubs, setMySubs] = useState<any[]>([]);
   const [postedSubs, setPostedSubs] = useState<any[]>([]);
+  const [postedTasks, setPostedTasks] = useState<any[]>([]);
   const [tab, setTab] = useState<'mine' | 'posted'>('mine');
   const [myId, setMyId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -19,20 +21,26 @@ export default function MyTask() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+      triggerAutoApprovals(supabase);
       const p = await ensureProfile(supabase, user);
       if (!p) return;
       setMyId(p.id);
       const { data: mine } = await supabase
         .from('submissions')
-        .select('*, tasks(id, title, price, poster, proof_screenshot_instruction, proof_text_instruction, profiles!tasks_poster_fkey(username))')
+        .select('*, tasks(id, title, price, poster, status, proof_screenshot_instruction, proof_text_instruction, profiles!tasks_poster_fkey(username))')
         .order('created_at', { ascending: false });
       setMySubs(mine || []);
-      const { data: myTasks } = await supabase.from('tasks').select('id').eq('poster', p.id);
-      const ids = ((myTasks || []) as any[]).map((x) => x.id);
+      const { data: myTasks } = await supabase.from('tasks')
+        .select('id, title, price, workers, filled, status, created_at')
+        .eq('poster', p.id)
+        .order('created_at', { ascending: false });
+      const taskList = myTasks || [];
+      setPostedTasks(taskList);
+      const ids = taskList.map((x) => x.id);
       if (ids.length > 0) {
         const { data: posted } = await supabase
           .from('submissions')
-          .select('*, tasks(title, price), profiles!submissions_worker_fkey(username)')
+          .select('*, tasks(title, price, status), profiles!submissions_worker_fkey(username)')
           .in('task_id', ids)
           .order('created_at', { ascending: false });
         setPostedSubs(posted || []);
@@ -64,7 +72,7 @@ export default function MyTask() {
         </button>
       </div>
 
-      {tab === 'posted' && <ProofReview subs={postedSubs} onChanged={load} />}
+      {tab === 'posted' && <ProofReview tasks={postedTasks} subs={postedSubs} onChanged={load} />}
 
       {tab === 'mine' && mine.length === 0 && <p className="text-gray-500">Nothing here yet.</p>}
       {tab === 'mine' && mine.map((s) => (
@@ -72,6 +80,7 @@ export default function MyTask() {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-bold">{s.tasks?.title}</h3>
             <span className="rounded-full bg-gray-100 px-3 py-0.5 text-sm font-semibold dark:bg-gray-800">{badge[s.status]}</span>
+            {s.status === 'on_review' && <AutoApproveBadge createdAt={s.created_at} />}
             <span className="text-sm text-gray-500">💰 {s.tasks?.price} USDT</span>
             <span className="text-sm text-gray-500">by @{s.tasks?.profiles?.username}</span>
           </div>
@@ -86,6 +95,7 @@ export default function MyTask() {
           )}
           {s.text_proof && <p className="mt-1 text-sm">📝 {s.text_proof}</p>}
           {s.status === 'rejected' && s.reject_reason && <p className="mt-1 text-sm text-red-600">{t('rejectReason')}: {s.reject_reason}</p>}
+          {s.tasks?.status === 'cancelled' && s.status === 'on_review' && <p className="mt-1 text-xs text-amber-600">{t('cancelledPendingReview')}</p>}
         </div>
       ))}
     </div>
