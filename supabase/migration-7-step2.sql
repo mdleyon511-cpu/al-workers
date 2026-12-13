@@ -333,11 +333,8 @@ BEGIN
   END IF;
 
   IF p_device_id IS NULL OR length(trim(p_device_id)) NOT BETWEEN 12 AND 128 THEN
-    PERFORM set_config('app.bypass_profile_protect', 'true', true);
-    UPDATE public.profiles
-       SET signup_bonus_claimed = true
-     WHERE id = auth.uid()
-       AND signup_bonus_claimed = false;
+    -- Device storage may be temporarily unavailable. Keep the new account
+    -- eligible so a later authenticated profile load can retry safely.
     RETURN false;
   END IF;
 
