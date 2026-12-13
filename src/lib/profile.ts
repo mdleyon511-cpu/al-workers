@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getOrCreateDeviceId } from '@/lib/device';
 
 export const SUPER_ADMIN_EMAIL = 'mdleyon611@gmail.com';
 
@@ -37,22 +38,35 @@ export async function ensureProfile(
   user: { id: string; email?: string | null }
 ): Promise<any | null> {
   try {
+    const deviceId = getOrCreateDeviceId();
+    const registerDeviceAndClaimEligibleBonus = async () => {
+      const { error: claimError } = await supabase.rpc('claim_signup_bonus_for_device', { p_device_id: deviceId });
+      if (claimError) console.warn('[ensureProfile] device/bonus guard unavailable:', claimError.message);
+    };
     const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
-    if (data) return data;
+    if (data) {
+      await registerDeviceAndClaimEligibleBonus();
+      const { data: refreshed } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+      return refreshed || data;
+    }
     if (error) console.error('[ensureProfile] select error:', error.message, error.code);
     const toInsert = {
       id: user.id,
       email: user.email || '',
       name: 'User',
       username: randomUsername(),
-      referral_code: 'AL' + Math.floor(100000 + Math.random() * 899999)
+      referral_code: 'AL' + Math.floor(100000 + Math.random() * 899999),
+      device_id: deviceId,
+      signup_bonus_claimed: true
     };
     const { data: created, error: insertError } = await supabase.from('profiles').insert(toInsert).select().single();
     if (insertError) {
       console.error('[ensureProfile] insert error:', insertError.message, insertError.code);
       return null;
     }
-    return created;
+    await registerDeviceAndClaimEligibleBonus();
+    const { data: refreshed } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    return refreshed || created;
   } catch (e) {
     console.error('[ensureProfile] failed:', e);
     return null;
