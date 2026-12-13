@@ -32,7 +32,14 @@ export default function AddFund() {
     if (!txHash) { setMsg('❌ Transaction hash is required!'); return; }
     try {
       const supabase = createClient();
-      const { error } = await supabase.from('add_fund_requests').insert({ amount: Number(amount), sender_address: sender, tx_hash: txHash });
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setMsg('❌ Please log in first.'); return; }
+      const { error } = await supabase.from('add_fund_requests').insert({
+        user: user.id,
+        amount: Number(amount),
+        sender_address: sender,
+        tx_hash: txHash
+      });
       if (error) { setMsg('❌ ' + error.message); return; }
       setMsg('✅ Request sent! Admin will verify and add your balance.');
       setOpen(false); setAmount(''); setSender(''); setTxHash('');
