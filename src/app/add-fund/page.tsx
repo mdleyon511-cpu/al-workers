@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
@@ -27,8 +27,6 @@ export default function AddFund() {
   const [copied, setCopied] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const { t } = useLang();
-  const tRef = useRef(t);
-  tRef.current = t;
 
   const load = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
@@ -42,7 +40,7 @@ export default function AddFund() {
         supabase.from('add_fund_requests').select('*').eq('user', user.id).order('created_at', { ascending: false }).limit(50),
         loadPaymentConfig(supabase)
       ]);
-      if (!profile) throw new Error(tRef.current('profileLoadError'));
+      if (!profile) throw new Error(t('profileLoadError'));
       if (history.error) throw history.error;
       setBalance(Number(profile.balance || 0));
       setRequests(history.data || []);
@@ -50,9 +48,9 @@ export default function AddFund() {
     } catch (error: any) {
       console.error('[add-fund] load failed:', error);
       setSuccess(false);
-      setMessage(error?.message || tRef.current('walletLoadError'));
+      setMessage(error?.message || t('walletLoadError'));
     } finally { setLoading(false); }
-  }, []);
+  }, [t]);
 
   useEffect(() => { void load(true); }, [load]);
 

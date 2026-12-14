@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
@@ -37,7 +37,7 @@ export default function SupportTicketDetail() {
   const [notice, setNotice] = useState('');
   const { t } = useLang();
 
-  async function loadTicket() {
+  const loadTicket = useCallback(async () => {
     if (!ticketId) return;
     const supabase = createClient();
     try {
@@ -74,11 +74,11 @@ export default function SupportTicketDetail() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [ticketId, t]);
 
   useEffect(() => {
     void loadTicket();
-  }, [ticketId]);
+  }, [loadTicket]);
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

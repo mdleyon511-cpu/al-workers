@@ -37,14 +37,14 @@ export default function PostTask() {
   useEffect(() => {
     let active = true;
     void loadTaskCategoryIds(createClient()).then((ids) => {
-      if (active) setActiveCategoryIds(ids);
+      if (active) {
+        setActiveCategoryIds(ids);
+        setCategory((current) => ids.includes(current) ? current : 'other');
+      }
     });
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!activeCategoryIds.includes(category)) setCategory('other');
-  }, [activeCategoryIds, category]);
 
   const total = (Number(price) || 0) * (Number(workers) || 0);
   const fee = total * (TASK_FEE_PERCENT / 100);

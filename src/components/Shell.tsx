@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Header from './Header';
@@ -107,9 +108,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <p className="mt-3 text-xs leading-relaxed text-red-500 dark:text-red-400">
             If you believe this is a mistake, contact support via a ticket on another account or email the admin.
           </p>
-          <a href="/support" className="mt-5 inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700">
+          <Link href="/support" className="mt-5 inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700">
             Contact Support
-          </a>
+          </Link>
         </div>
       </div>
     );

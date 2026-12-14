@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Captcha from '@/components/Captcha';
@@ -10,25 +10,20 @@ import { useLang } from '@/lib/i18n';
 import AuthLayout from '@/components/AuthLayout';
 
 function SignupForm() {
+  const router = useRouter();
+  const params = useSearchParams();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [referral, setReferral] = useState('');
+  const [referral, setReferral] = useState(() => params.get('ref') || '');
   const [captchaOk, setCaptchaOk] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
-  const params = useSearchParams();
   const { t } = useLang();
-
-  useEffect(() => {
-    const ref = params.get('ref');
-    if (ref) setReferral(ref);
-  }, [params]);
 
   async function signup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

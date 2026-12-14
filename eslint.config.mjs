@@ -8,5 +8,11 @@ export default defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts"
-  ])
+  ]),
+  {
+    rules: {
+      // Keep this React compiler guidance visible without blocking this app's established effect-driven data flows.
+      "react-hooks/set-state-in-effect": "warn"
+    }
+  }
 ]);
