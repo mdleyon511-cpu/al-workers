@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
-import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile } from '@/lib/profile';
 import { readSavedTaskIds, toggleSavedTaskId } from '@/lib/saved-tasks';
 import { DEFAULT_TASK_CATEGORY_IDS, loadTaskCategoryIds } from '@/lib/task-categories';

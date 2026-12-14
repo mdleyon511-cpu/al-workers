@@ -45,7 +45,6 @@ export default function Admin() {
   const [reports, setReports] = useState<any[]>([]);
   const [rules, setRules] = useState('');
   const [annText, setAnnText] = useState('');
-  const [replyMap, setReplyMap] = useState<any>({});
   const [search, setSearch] = useState('');
   const [ticketSearch, setTicketSearch] = useState('');
   const [ticketStatus, setTicketStatus] = useState('all');
@@ -244,14 +243,6 @@ export default function Admin() {
     const { error } = await supabase.rpc('admin_set_permissions', { p_user: u.id, p_perms: next });
     if (error) return alert('❌ ' + error.message);
     load();
-  }
-  async function sendReply(ticketId: string) {
-    const msg = (replyMap[ticketId] || '').trim();
-    if (!msg) return;
-    const { error } = await supabase.rpc('admin_support_reply', { p_ticket: ticketId, p_message: msg });
-    if (error) return alert('❌ ' + error.message);
-    setReplyMap({ ...replyMap, [ticketId]: '' });
-    await load();
   }
   async function closeTicket(id: string) {
     const { error } = await supabase.rpc('admin_support_set_ticket_status', { p_ticket: id, p_status: 'closed' });

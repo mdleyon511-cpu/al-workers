@@ -149,14 +149,6 @@ export default function AdvertiserDashboard() {
 
   if (loading) return <SkeletonPage />;
 
-  const statusFilters: { value: CampaignStatus; label: string }[] = [
-    { value: 'all', label: t('campaignFilterAll') },
-    { value: 'active', label: t('campaignStatusActive') },
-    { value: 'paused', label: t('campaignStatusPaused') },
-    { value: 'closed', label: t('campaignStatusClosed') },
-    { value: 'cancelled', label: t('campaignStatusCancelled') }
-  ];
-
   return (
     <div className="al-enter space-y-7 pb-8">
       <section className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-white shadow-sm sm:p-8">

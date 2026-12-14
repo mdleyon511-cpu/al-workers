@@ -52,7 +52,7 @@ export default function AddFund() {
     } finally { setLoading(false); }
   }, [t]);
 
-  useEffect(() => { void load(true); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const visibleRequests = useMemo(() => requests.filter((item) => filter === 'all' || item.status === filter), [requests, filter]);
   const estimatedBdt = Math.max(0, Number(amount) || 0) * config.usdtBdtRate;
