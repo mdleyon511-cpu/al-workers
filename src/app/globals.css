@@ -580,3 +580,187 @@ html.dark * {
     animation: none;
   }
 }
+
+
+/* Phase 10 — lightweight animation and interaction system */
+@layer components {
+  .al-page-enter {
+    animation: al-page-enter 210ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  }
+
+  .al-card {
+    transition:
+      transform 150ms ease,
+      box-shadow 180ms ease,
+      border-color 180ms ease;
+  }
+
+  .al-app-sidebar {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .al-notification-menu {
+    transform-origin: top right;
+    animation: al-pop-in 180ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  }
+
+  .al-sidebar-backdrop {
+    animation: al-fade-in 180ms ease-out both;
+  }
+
+  .al-modal-overlay {
+    animation: al-fade-in 180ms ease-out both;
+  }
+
+  .al-modal-backdrop {
+    animation: al-fade-in 180ms ease-out both;
+  }
+
+  .al-modal-panel {
+    transform-origin: center;
+    animation: al-pop-in 180ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+  }
+
+  .al-feedback {
+    animation: al-feedback-in 180ms ease-out both;
+  }
+
+  .al-button-spinner {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    flex: 0 0 auto;
+    border: 1.7px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: al-spin 650ms linear infinite;
+    vertical-align: -2px;
+  }
+
+  .al-skeleton {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--al-muted) 14%, var(--al-surface-soft));
+  }
+
+  .al-skeleton::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      105deg,
+      transparent 18%,
+      color-mix(in srgb, var(--al-surface) 78%, transparent) 48%,
+      transparent 78%
+    );
+    content: "";
+    transform: translateX(-100%);
+    animation: al-skeleton-shimmer 1.35s ease-in-out infinite;
+  }
+
+  .al-control:active:not(:disabled),
+  .al-icon-button:active:not(:disabled),
+  .al-sidebar-link:active,
+  .al-sidebar-action:active {
+    transform: scale(0.985);
+  }
+
+  .al-control:disabled,
+  .al-icon-button:disabled,
+  button[aria-busy="true"] {
+    cursor: wait;
+  }
+
+  .al-control:disabled,
+  .al-icon-button:disabled {
+    opacity: 0.58;
+  }
+}
+
+@keyframes al-page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes al-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes al-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes al-feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes al-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes al-skeleton-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .al-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--al-shadow);
+    border-color: color-mix(in srgb, var(--al-primary) 18%, var(--al-border));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-page-enter,
+  .al-sidebar-backdrop,
+  .al-modal-overlay,
+  .al-modal-backdrop,
+  .al-modal-panel,
+  .al-notification-menu,
+  .al-feedback,
+  .al-button-spinner,
+  .al-skeleton::after {
+    animation: none !important;
+  }
+
+  .al-app-sidebar,
+  .al-card,
+  .al-control,
+  .al-icon-button,
+  .al-sidebar-link,
+  .al-sidebar-action {
+    transition: none !important;
+    will-change: auto;
+  }
+
+  .al-card:hover,
+  .al-control:active:not(:disabled),
+  .al-icon-button:active:not(:disabled),
+  .al-sidebar-link:active,
+  .al-sidebar-action:active {
+    transform: none !important;
+  }
+}

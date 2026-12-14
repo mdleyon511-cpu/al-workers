@@ -75,7 +75,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
       <div className={'flex min-h-screen min-w-0 flex-col ' + (!isPublicRoute ? 'lg:pl-[264px]' : '')}>
         <Header onMenu={() => setOpen(true)} showMenu={!isPublicRoute} />
-        <main className="al-main-content flex-1">{children}</main>
+        <main className="al-main-content flex-1">
+          <div key={pathname} className="al-page-enter min-h-full">{children}</div>
+        </main>
         <footer className="al-site-footer">
           <span className="font-semibold text-[var(--al-text)]">AL Workers</span>
           <span className="mx-2 text-[var(--al-border)]">•</span>

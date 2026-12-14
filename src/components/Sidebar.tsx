@@ -123,7 +123,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         <button
           type="button"
           aria-label="Close navigation"
-          className="fixed inset-0 z-40 cursor-default bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
+          className="al-sidebar-backdrop fixed inset-0 z-40 cursor-default bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
         />
       )}

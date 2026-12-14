@@ -18,6 +18,8 @@ export default function Header({
   const [balance, setBalance] = useState<number | null>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationError, setNotificationError] = useState('');
   const [tick, setTick] = useState(0);
   const { lang, setLang, t } = useLang();
   const router = useRouter();
@@ -123,21 +125,26 @@ export default function Header({
   const unreadCount = notifications.filter((item) => !item.is_read).length;
 
   async function markAllNotificationsRead() {
-    if (!session || unreadCount === 0) return;
+    if (!session || unreadCount === 0 || notificationBusy) return;
 
-    const supabase = createClient();
-    const { error } = await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('user_id', session.user.id)
-      .eq('is_read', false);
+    setNotificationBusy(true);
+    setNotificationError('');
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', session.user.id)
+        .eq('is_read', false);
 
-    if (error) {
-      console.error('[Header] mark all notifications read:', error.message);
-      return;
+      if (error) throw error;
+      setNotifications((items) => items.map((item) => ({ ...item, is_read: true })));
+    } catch (error: any) {
+      console.error('[Header] mark all notifications read:', error?.message || error);
+      setNotificationError(t('actionFailed'));
+    } finally {
+      setNotificationBusy(false);
     }
-
-    setNotifications((items) => items.map((item) => ({ ...item, is_read: true })));
   }
 
   async function openNotification(item: any) {
@@ -216,7 +223,10 @@ export default function Header({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setNotificationsOpen((current) => !current)}
+                onClick={() => {
+                  setNotificationError('');
+                  setNotificationsOpen((current) => !current);
+                }}
                 aria-label={t('notifications')}
                 aria-expanded={notificationsOpen}
                 className="al-icon-button"
@@ -237,13 +247,21 @@ export default function Header({
                     <span className="text-sm font-bold">{t('notifications')}</span>
                     <button
                       type="button"
-                      disabled={unreadCount === 0}
+                      disabled={unreadCount === 0 || notificationBusy}
+                      aria-busy={notificationBusy}
                       onClick={markAllNotificationsRead}
-                      className="text-xs font-bold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-400"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-400"
                     >
-                      {t('markAllRead')}
+                      {notificationBusy && <span className="al-button-spinner" aria-hidden="true" />}
+                      {notificationBusy ? t('processing') : t('markAllRead')}
                     </button>
                   </div>
+
+                  {notificationError && (
+                    <p role="status" aria-live="polite" className="al-feedback mx-4 mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                      {notificationError}
+                    </p>
+                  )}
 
                   <div className="max-h-[min(420px,70vh)] overflow-y-auto">
                     {notifications.length === 0 && (

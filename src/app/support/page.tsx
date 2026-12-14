@@ -239,13 +239,14 @@ export default function Support() {
               <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">{t('supportAttachmentHelp')}</p>
               {selectedFile && <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>}
             </div>
-            {message && <p role="status" className={'rounded-xl border px-3 py-2.5 text-sm font-medium ' + (message.tone === 'success'
+            {message && <p role="status" aria-live="polite" className={'al-feedback rounded-xl border px-3 py-2.5 text-sm font-medium ' + (message.tone === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
               : message.tone === 'warning'
                 ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
                 : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200')}>{message.text}</p>}
-            <button type="submit" disabled={saving}
-              className="inline-flex w-full items-center justify-center rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving} aria-busy={saving}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">
+              {saving && <span className="al-button-spinner" aria-hidden="true" />}
               {saving ? t('submittingRequest') : t('supportSubmitTicket')}
             </button>
           </form>

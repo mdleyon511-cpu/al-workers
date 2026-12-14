@@ -303,7 +303,7 @@ export default function ProofReview({
                   </div>
 
                   {feedback['task-' + task.id] && (
-                    <p role="status" className="mt-3 rounded-lg bg-[var(--al-surface-soft)] p-2.5 text-xs font-semibold">{feedback['task-' + task.id]}</p>
+                    <p role="status" aria-live="polite" className={'al-feedback mt-3 rounded-lg p-2.5 text-xs font-semibold ' + (feedback['task-' + task.id].startsWith('✅') ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/45 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/45 dark:text-rose-300')}>{feedback['task-' + task.id]}</p>
                   )}
                   {task.status === 'cancelled' && pendingCount > 0 && (
                     <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('cancelledPendingReview')}</p>
@@ -438,7 +438,7 @@ export default function ProofReview({
                     )}
 
                     {feedback[sub.id] && (
-                      <p role="status" className={'mt-3 rounded-lg p-2.5 text-xs font-semibold ' + (feedback[sub.id].startsWith('✅') ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/45 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/45 dark:text-rose-300')}>
+                      <p role="status" aria-live="polite" className={'al-feedback mt-3 rounded-lg p-2.5 text-xs font-semibold ' + (feedback[sub.id].startsWith('✅') ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/45 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/45 dark:text-rose-300')}>
                         {feedback[sub.id]}
                       </p>
                     )}
@@ -507,9 +507,9 @@ export default function ProofReview({
       </section>
 
       {zoom && (
-        <div role="dialog" aria-modal="true" aria-label={t('proofImagePreview')} className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <button type="button" aria-label={t('close')} onClick={() => setZoom('')} className="absolute inset-0 cursor-zoom-out bg-slate-950/85" />
-          <div className="relative z-10 max-h-full max-w-5xl rounded-2xl border border-white/15 bg-slate-900 p-3 shadow-2xl">
+        <div role="dialog" aria-modal="true" aria-label={t('proofImagePreview')} className="al-modal-overlay fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <button type="button" aria-label={t('close')} onClick={() => setZoom('')} className="al-modal-backdrop absolute inset-0 cursor-zoom-out bg-slate-950/85" />
+          <div className="al-modal-panel relative z-10 max-h-full max-w-5xl rounded-2xl border border-white/15 bg-slate-900 p-3 shadow-2xl">
             <button type="button" onClick={() => setZoom('')} className="mb-2 ml-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-lg text-white hover:bg-white/20" aria-label={t('close')}>×</button>
             <img src={zoom} alt={t('proofImagePreview')} className="max-h-[78vh] max-w-full rounded-lg object-contain" />
           </div>
