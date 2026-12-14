@@ -8,6 +8,8 @@ const PROTECTED = [
   '/post-task',
   '/my-task',
   '/withdraw',
+  '/wallet',
+  '/referral',
   '/add-fund',
   '/profile',
   '/support',
@@ -15,7 +17,7 @@ const PROTECTED = [
   '/reset-password'
 ];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

@@ -65,3 +65,30 @@ to the super-admin permission editor. Financial actions remain guarded by
 server-side RPC checks and explicit confirmations. Admin task moderation can
 pause or resume a campaign, but does not issue advertiser refunds; cancellation
 and refund remain governed by the poster-only workflow.
+
+
+## Phase 12 — Security, Testing & Final Release
+
+Phase 12 adds a private profile-row policy, a public username-only projection,
+aggregate-only announcement vote reads, and an authenticated referral-history
+RPC. It does not modify wallet balances, fees, withdrawal minimums, escrow,
+payment methods, or transaction ledger calculations.
+
+### Database upgrade
+
+For an existing AL Workers database, first create a verified backup, then run
+`supabase/migration-10-security-hardening.sql` **after**
+`migration-9-admin-control-center.sql`. Confirm the project reference and
+database identity before applying it. The migration is idempotent and includes
+a PostgREST schema-cache reload. It is also appended to `schema.sql` and
+`master-fix.sql` for fresh installations. Do not re-run the full schema on an
+existing populated production database.
+
+### Verification limitations
+
+The source repository does not currently contain an automated test suite or
+a lint script. `npm run typecheck` and `npm run build` are available after
+dependency installation. Production database/RLS verification, authenticated
+wallet/admin transaction flows, physical mobile-device testing, and browser
+console checks must be completed against the confirmed AL Workers Supabase
+project before declaring the release fully verified.
