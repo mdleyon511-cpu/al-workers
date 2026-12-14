@@ -108,18 +108,18 @@ export default function Admin() {
     }
 
     const [wd, fd, us, tk, rp0, an, vt, st, rpAll] = await Promise.all([
-      hasPermission('withdrawals') ? getRows(supabase.from('withdrawals').select('*, profiles(username, email)').order('created_at', { ascending: false }), 'withdrawals') : Promise.resolve([]),
-      hasPermission('add_fund') ? getRows(supabase.from('add_fund_requests').select('*, profiles(username, email)').order('created_at', { ascending: false }), 'deposits') : Promise.resolve([]),
+      hasPermission('withdrawals') ? getRows(supabase.from('withdrawals').select('*, profiles:public_profiles!withdrawals_user_fkey(username)').order('created_at', { ascending: false }), 'withdrawals') : Promise.resolve([]),
+      hasPermission('add_fund') ? getRows(supabase.from('add_fund_requests').select('*, profiles:public_profiles!add_fund_requests_user_fkey(username)').order('created_at', { ascending: false }), 'deposits') : Promise.resolve([]),
       hasPermission('users') ? getRows(supabase.from('profiles').select('*').order('created_at', { ascending: false }), 'users') : Promise.resolve([]),
-      hasPermission('support') ? getRows(supabase.from('support_tickets').select('*, profiles(username)').order('created_at', { ascending: false }), 'support tickets') : Promise.resolve([]),
+      hasPermission('support') ? getRows(supabase.from('support_tickets').select('*, profiles:public_profiles!support_tickets_user_fkey(username)').order('created_at', { ascending: false }), 'support tickets') : Promise.resolve([]),
       hasPermission('support') ? getRows(supabase.from('support_replies').select('*').order('created_at'), 'support replies') : Promise.resolve([]),
       hasPermission('announcements') ? getRows(supabase.from('announcements').select('*').order('created_at', { ascending: false }), 'announcements') : Promise.resolve([]),
-      hasPermission('announcements') ? getRows(supabase.from('announcement_votes').select('*'), 'announcement votes') : Promise.resolve([]),
+      hasPermission('announcements') ? getRows(supabase.rpc('get_announcement_vote_summary'), 'announcement votes') : Promise.resolve([]),
       hasPermission('rules') ? supabase.from('settings').select('value').eq('key', 'rules').maybeSingle().then(({ data, error }: any) => {
         if (error) console.error('[admin] rules:', error.message);
         return data;
       }) : Promise.resolve(null),
-      hasPermission('reports') ? getRows(supabase.from('reports').select('*, profiles!reports_reported_fkey(username)').order('created_at', { ascending: false }), 'reports') : Promise.resolve([])
+      hasPermission('reports') ? getRows(supabase.from('reports').select('*, profiles:public_profiles!reports_reported_fkey(username)').order('created_at', { ascending: false }), 'reports') : Promise.resolve([])
     ]);
     setWithdrawals(wd); setFunds(fd); setUsers(us);
     setTickets(tk); setReplies(rp0); setReports(rpAll);
@@ -131,9 +131,9 @@ export default function Admin() {
 
     if (isSuper || perms.includes('tasks')) {
       const [taskResult, submissionResult] = await Promise.all([
-        supabase.from('tasks').select('*, profiles!tasks_poster_fkey(username)')
+        supabase.from('tasks').select('*, profiles:public_profiles!tasks_poster_fkey(username)')
           .order('created_at', { ascending: false }).limit(250),
-        supabase.from('submissions').select('*, tasks(title, price, poster), profiles(username)')
+        supabase.from('submissions').select('*, tasks(title, price, poster), profiles:public_profiles!submissions_worker_fkey(username)')
           .order('created_at', { ascending: false }).limit(500)
       ]);
       if (taskResult.error) console.error('[admin] task moderation:', taskResult.error.message);
@@ -368,7 +368,7 @@ export default function Admin() {
           {withdrawals.map((x) => (
             <div key={x.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
               <div className="flex flex-wrap items-center gap-2">
-                <b>@{x.profiles?.username}</b> <span className="text-gray-500">({x.profiles?.email})</span>
+                <b>@{x.profiles?.username}</b> 
                 <b className="text-green-600">{'$' + x.amount + ' USDT'}</b>
                 <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold dark:bg-gray-800">{x.status}</span>
                 <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{x.payment_method === 'bkash' ? t('bkash') : x.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</span>
