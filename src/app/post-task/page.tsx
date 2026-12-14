@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { TASK_FEE_PERCENT } from '@/lib/constants';
 import { notifyBalanceChanged } from '@/lib/profile';
+import { DEFAULT_TASK_CATEGORY_IDS, loadTaskCategoryIds } from '@/lib/task-categories';
 
 type CampaignLink = { instruction: string; url: string };
 type WizardStep = 1 | 2 | 3;
@@ -20,6 +21,7 @@ export default function PostTask() {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [category, setCategory] = useState('other');
+  const [activeCategoryIds, setActiveCategoryIds] = useState<string[]>([...DEFAULT_TASK_CATEGORY_IDS]);
   const [links, setLinks] = useState<CampaignLink[]>([{ instruction: '', url: '' }]);
   const [price, setPrice] = useState('');
   const [workers, setWorkers] = useState('1');
@@ -31,6 +33,18 @@ export default function PostTask() {
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const { t } = useLang();
+
+  useEffect(() => {
+    let active = true;
+    void loadTaskCategoryIds(createClient()).then((ids) => {
+      if (active) setActiveCategoryIds(ids);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!activeCategoryIds.includes(category)) setCategory('other');
+  }, [activeCategoryIds, category]);
 
   const total = (Number(price) || 0) * (Number(workers) || 0);
   const fee = total * (TASK_FEE_PERCENT / 100);
@@ -181,7 +195,11 @@ export default function PostTask() {
             <div><p className="al-page-eyebrow">{t('campaignBasics')}</p><h2 className="mt-1 text-xl font-extrabold">{t('campaignStepDetails')}</h2><p className="mt-1 text-sm text-[var(--al-muted)]">{t('campaignStepOneHelp')}</p></div>
             <label className="block space-y-2 text-sm font-bold"><span>{t('title')}</span><input required minLength={3} maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('campaignTitlePlaceholder')} className={input} /></label>
             <label className="block space-y-2 text-sm font-bold"><span>{t('details')}</span><textarea required minLength={10} maxLength={5000} rows={6} value={details} onChange={(event) => setDetails(event.target.value)} placeholder={t('campaignDescriptionPlaceholder')} className="al-field min-h-32 resize-y text-sm" /><span className="block text-right text-[10px] font-medium text-[var(--al-muted)]">{details.length}/5000</span></label>
-            <label className="block space-y-2 text-sm font-bold"><span>{t('category')}</span><select value={category} onChange={(event) => setCategory(event.target.value)} className={input}><option value="youtube">{t('categoryYoutube')}</option><option value="facebook">{t('categoryFacebook')}</option><option value="telegram">{t('categoryTelegram')}</option><option value="website_visit">{t('categoryWebsiteVisit')}</option><option value="app_install">{t('categoryAppInstall')}</option><option value="social_media">{t('categorySocialMedia')}</option><option value="other">{t('categoryOther')}</option></select></label>
+            <label className="block space-y-2 text-sm font-bold"><span>{t('category')}</span><select value={category} onChange={(event) => setCategory(event.target.value)} className={input}>
+              {Object.entries(categoryLabels).filter(([value]) => activeCategoryIds.includes(value)).map(([value, labelKey]) => (
+                <option key={value} value={value}>{t(labelKey)}</option>
+              ))}
+            </select></label>
 
             <div className="space-y-3 rounded-2xl border border-[var(--al-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{t('links')}</h3><p className="mt-1 text-xs text-[var(--al-muted)]">{t('campaignLinksHelp')}</p></div><span className="rounded-full bg-[var(--al-surface-soft)] px-2.5 py-1 text-[10px] font-bold">{links.length}</span></div>

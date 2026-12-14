@@ -38,3 +38,30 @@
 - Admin প্যানেল: ইউজার/টাস্ক/উইথড্র/ফান্ড/রিপোর্ট ম্যানেজমেন্ট
 - Advertiser Dashboard: Campaign Overview, 3-step Task Wizard, Worker Progress, Budget/Spending Summary, Pause/Resume/Cancel ও Submission Review
 
+
+
+## Phase 09 — Admin Control Center
+
+Phase 09 adds campaign moderation and proof review, role-based admin sections,
+read-only referral/bonus reporting, category controls, announcement edit/delete,
+permission-checked support operations, and an append-only administrative audit
+trail.
+
+### Database upgrade
+
+For an existing project, apply `supabase/migration-9-admin-control-center.sql`
+in the Supabase SQL Editor **after** `migration-8-support-center.sql`.
+The migration is additive and idempotent. It does not change wallet balances,
+campaign fees, worker rewards, or unused-slot refund rules.
+
+The Phase 09 migration is also appended to `supabase/schema.sql` and
+`supabase/master-fix.sql` for fresh setup paths. Existing projects should run
+the standalone migration file rather than re-running the full schema.
+
+### New admin permissions
+
+`tasks`, `referrals`, `audit_logs`, and `platform_settings` are available
+to the super-admin permission editor. Financial actions remain guarded by
+server-side RPC checks and explicit confirmations. Admin task moderation can
+pause or resume a campaign, but does not issue advertiser refunds; cancellation
+and refund remain governed by the poster-only workflow.

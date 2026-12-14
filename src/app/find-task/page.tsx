@@ -6,6 +6,7 @@ import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile } from '@/lib/profile';
 import { readSavedTaskIds, toggleSavedTaskId } from '@/lib/saved-tasks';
+import { DEFAULT_TASK_CATEGORY_IDS, loadTaskCategoryIds } from '@/lib/task-categories';
 
 type Task = {
   id: string;
@@ -58,6 +59,7 @@ function Icon({ path, className = 'h-4 w-4' }: { path: string; className?: strin
 
 export default function FindTask() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [activeCategoryIds, setActiveCategoryIds] = useState<string[]>([...DEFAULT_TASK_CATEGORY_IDS]);
   const [sort, setSort] = useState('newest');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -77,6 +79,20 @@ export default function FindTask() {
   const [fileInputKey, setFileInputKey] = useState(0);
   const requestVersion = useRef(0);
   const { t } = useLang();
+
+  useEffect(() => {
+    let active = true;
+    void loadTaskCategoryIds(createClient()).then((ids) => {
+      if (active) setActiveCategoryIds(ids);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (selectedCategory !== 'all' && !activeCategoryIds.includes(selectedCategory)) {
+      setSelectedCategory('all');
+    }
+  }, [activeCategoryIds, selectedCategory]);
 
   useEffect(() => {
     const updateSaved = () => setSavedIds(readSavedTaskIds());
@@ -338,7 +354,7 @@ export default function FindTask() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          {categories.map((category) => (
+          {categories.filter((category) => category.value === 'all' || activeCategoryIds.includes(category.value)).map((category) => (
             <button key={category.value} type="button" onClick={() => setSelectedCategory(category.value)}
               aria-pressed={selectedCategory === category.value}
               className={'rounded-full border px-3 py-2 text-xs font-bold transition ' + (selectedCategory === category.value

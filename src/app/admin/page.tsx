@@ -7,22 +7,28 @@ import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { isSuperAdminEmail, notifyBalanceChanged } from '@/lib/profile';
 import { DEFAULT_PAYMENT_CONFIG, loadPaymentConfig, type PaymentConfig } from '@/lib/payments';
+import ProofReview from '@/components/ProofReview';
+import { DEFAULT_TASK_CATEGORY_IDS, TASK_CATEGORY_LABEL_KEYS, loadTaskCategoryIds } from '@/lib/task-categories';
 
-type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'support' | 'announcements' | 'reports' | 'rules' | 'payments';
+type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'tasks' | 'support' | 'announcements' | 'reports' | 'referrals' | 'audit' | 'rules' | 'payments' | 'platform';
 
 const ALL_TABS: { id: Tab; label: string; perm: string }[] = [
   { id: 'overview', label: '📊 Overview', perm: 'overview' },
   { id: 'withdrawals', label: '💸 Withdraw', perm: 'withdrawals' },
   { id: 'funds', label: '➕ Add Fund', perm: 'add_fund' },
   { id: 'users', label: '👥 Users', perm: 'users' },
+  { id: 'tasks', label: '🧩 Tasks & Review', perm: 'tasks' },
   { id: 'support', label: '🎫 Support', perm: 'support' },
   { id: 'announcements', label: '📢 Announcement', perm: 'announcements' },
   { id: 'reports', label: '🚩 Reports', perm: 'reports' },
+  { id: 'referrals', label: '🎁 Referrals', perm: 'referrals' },
+  { id: 'audit', label: '🛡️ Audit Logs', perm: 'audit_logs' },
   { id: 'rules', label: '📖 Rules', perm: 'rules' },
-  { id: 'payments', label: '💳 Payment Config', perm: 'payment_config' }
+  { id: 'payments', label: '💳 Payment Config', perm: 'payment_config' },
+  { id: 'platform', label: '⚙️ Categories', perm: 'platform_settings' }
 ];
 
-const PERMS = ['withdrawals', 'add_fund', 'tasks', 'users', 'support', 'announcements', 'reports', 'rules'];
+const PERMS = ['withdrawals', 'add_fund', 'tasks', 'users', 'support', 'announcements', 'reports', 'rules', 'referrals', 'audit_logs', 'platform_settings'];
 
 export default function Admin() {
   const [me, setMe] = useState<any>(null);
@@ -46,6 +52,16 @@ export default function Admin() {
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
   const [paymentMessage, setPaymentMessage] = useState('');
+  const [adminTasks, setAdminTasks] = useState<any[]>([]);
+  const [adminSubmissions, setAdminSubmissions] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditError, setAuditError] = useState('');
+  const [referralRows, setReferralRows] = useState<any[]>([]);
+  const [referralError, setReferralError] = useState('');
+  const [userRoleSummary, setUserRoleSummary] = useState<Record<string, { tasks_posted: number; submissions_made: number }>>({});
+  const [roleSummaryError, setRoleSummaryError] = useState('');
+  const [taskCategories, setTaskCategories] = useState<string[]>([...DEFAULT_TASK_CATEGORY_IDS]);
+  const [platformMessage, setPlatformMessage] = useState('');
   const { t } = useLang();
 
   async function load() {
@@ -56,7 +72,7 @@ export default function Admin() {
     if (pErr) console.error('[admin] profile fetch:', pErr.message);
     const isSuper = (!!p && (p.is_admin || p.email === 'mdleyon611@gmail.com')) || isSuperAdminEmail(user.email);
     const perms: string[] = isSuper ? PERMS : (p?.admin_permissions || []);
-    setMe({ isAdmin: isSuper || perms.length > 0, isSuper, perms });
+    setMe({ isAdmin: isSuper || perms.length > 0, isSuper, perms, userId: user.id });
     if (!isSuper && perms.length === 0) { setReady(true); return; }
 
     const [{ count: uCount }, { count: tCount }] = await Promise.all([
@@ -92,6 +108,53 @@ export default function Admin() {
     setAnnouncements(an || []); setVotes(vt || []);
     setRules(st?.value || '');
     setPaymentConfig(await loadPaymentConfig(supabase));
+
+    if (isSuper || perms.includes('tasks')) {
+      const [taskResult, submissionResult] = await Promise.all([
+        supabase.from('tasks').select('*, profiles!tasks_poster_fkey(username)')
+          .order('created_at', { ascending: false }).limit(250),
+        supabase.from('submissions').select('*, tasks(title, price, poster), profiles(username)')
+          .order('created_at', { ascending: false }).limit(500)
+      ]);
+      if (taskResult.error) console.error('[admin] task moderation:', taskResult.error.message);
+      if (submissionResult.error) console.error('[admin] submission moderation:', submissionResult.error.message);
+      setAdminTasks(taskResult.data || []);
+      setAdminSubmissions(submissionResult.data || []);
+    } else {
+      setAdminTasks([]);
+      setAdminSubmissions([]);
+    }
+
+    if (isSuper || perms.includes('audit_logs')) {
+      const { data, error } = await supabase.from('admin_audit_logs')
+        .select('id, actor_id, action, entity_type, entity_id, metadata, created_at')
+        .order('created_at', { ascending: false }).limit(100);
+      setAuditLogs(data || []);
+      setAuditError(error ? 'Run supabase/migration-9-admin-control-center.sql in Supabase SQL Editor to enable audit logs.' : '');
+    }
+
+    if (isSuper || perms.includes('referrals')) {
+      const { data, error } = await supabase.rpc('admin_get_referral_summary');
+      setReferralRows(data || []);
+      setReferralError(error ? 'Referral summary is unavailable. Apply the Phase 09 database migration.' : '');
+    }
+
+    if (isSuper || perms.includes('users')) {
+      const { data, error } = await supabase.rpc('admin_get_user_role_summary');
+      if (error) {
+        setRoleSummaryError('User role summary requires the Phase 09 database migration.');
+        setUserRoleSummary({});
+      } else {
+        const next: Record<string, { tasks_posted: number; submissions_made: number }> = {};
+        (data || []).forEach((row: any) => {
+          next[row.user_id] = { tasks_posted: Number(row.tasks_posted || 0), submissions_made: Number(row.submissions_made || 0) };
+        });
+        setUserRoleSummary(next);
+        setRoleSummaryError('');
+      }
+    }
+
+    setTaskCategories(await loadTaskCategoryIds(supabase));
     setReady(true);
   }
 
@@ -113,8 +176,9 @@ export default function Admin() {
   }
   async function rejectWd(id: string) {
     const reason = prompt('Reject reason (funds will be refunded to user balance):');
-    if (!reason) return;
-    const { error } = await supabase.rpc('admin_reject_withdrawal', { p_id: id, p_reason: reason });
+    if (!reason || !reason.trim()) return;
+    if (!confirm('Reject this withdrawal and refund the amount to the user balance?')) return;
+    const { error } = await supabase.rpc('admin_reject_withdrawal', { p_id: id, p_reason: reason.trim() });
     if (error) return alert('❌ ' + error.message);
     notifyBalanceChanged();
     load();
@@ -127,6 +191,7 @@ export default function Admin() {
     load();
   }
   async function rejectFund(id: string) {
+    if (!confirm('Reject this deposit request? The balance will not be credited.')) return;
     const { error } = await supabase.rpc('admin_reject_add_fund', { p_id: id });
     if (error) return alert('❌ ' + error.message);
     load();
@@ -138,11 +203,15 @@ export default function Admin() {
     load();
   }
   async function adjustBalance(u: any) {
-    const raw = prompt('Adjust balance (use -5 to deduct, 5 to add):');
+    if (!me?.isSuper) return;
+    const raw = prompt('Balance adjustment in USDT (use a negative number to deduct):');
     if (!raw) return;
     const amt = Number(raw);
-    if (isNaN(amt) || amt === 0) return;
-    const note = prompt('Audit note (required):') || '';
+    if (!Number.isFinite(amt) || amt === 0) return;
+    const note = (prompt('Audit note (required):') || '').trim();
+    if (!note) return alert('An audit note is required.');
+    const verb = amt > 0 ? 'Add ' : 'Deduct ';
+    if (!confirm(verb + Math.abs(amt).toFixed(2) + ' USDT for @' + u.username + '?')) return;
     const { error } = await supabase.rpc('admin_adjust_balance', { p_user: u.id, p_amount: amt, p_note: note });
     if (error) return alert('❌ ' + error.message);
     notifyBalanceChanged();
@@ -157,23 +226,22 @@ export default function Admin() {
     load();
   }
   async function sendReply(ticketId: string) {
-    const msg = replyMap[ticketId];
+    const msg = (replyMap[ticketId] || '').trim();
     if (!msg) return;
-    const { error } = await supabase.from('support_replies').insert({ ticket_id: ticketId, message: msg, from_admin: true });
+    const { error } = await supabase.rpc('admin_support_reply', { p_ticket: ticketId, p_message: msg });
     if (error) return alert('❌ ' + error.message);
-    await supabase.from('support_tickets').update({ status: 'answered' }).eq('id', ticketId);
     setReplyMap({ ...replyMap, [ticketId]: '' });
-    load();
+    await load();
   }
   async function closeTicket(id: string) {
-    const { error } = await supabase.from('support_tickets').update({ status: 'closed' }).eq('id', id);
+    const { error } = await supabase.rpc('admin_support_set_ticket_status', { p_ticket: id, p_status: 'closed' });
     if (error) return alert('❌ ' + error.message);
-    load();
+    await load();
   }
   async function updateTicketStatus(id: string, status: 'open' | 'answered') {
-    const { error } = await supabase.from('support_tickets').update({ status }).eq('id', id);
+    const { error } = await supabase.rpc('admin_support_set_ticket_status', { p_ticket: id, p_status: status });
     if (error) return alert('❌ ' + error.message);
-    load();
+    await load();
   }
   async function postAnn(e: any) {
     e.preventDefault();
@@ -208,6 +276,33 @@ export default function Admin() {
     alert('✅ Rules saved');
   }
 
+  async function saveTaskCategories() {
+    if (!taskCategories.includes('other')) return alert('The Other category must remain enabled.');
+    const { error } = await supabase.rpc('admin_update_task_categories', { p_categories: taskCategories });
+    if (error) {
+      setPlatformMessage('❌ ' + error.message);
+      return;
+    }
+    setPlatformMessage('✅ Task categories saved.');
+  }
+
+  async function editAnnouncement(id: string, currentMessage: string) {
+    const next = prompt('Edit announcement:', currentMessage);
+    if (next === null) return;
+    if (!next.trim()) return alert('Announcement cannot be empty.');
+    if (!confirm('Save these announcement changes?')) return;
+    const { error } = await supabase.rpc('admin_update_announcement', { p_id: id, p_message: next.trim() });
+    if (error) return alert('❌ ' + error.message);
+    await load();
+  }
+
+  async function deleteAnnouncement(id: string) {
+    if (!confirm('Delete this announcement? This cannot be undone.')) return;
+    const { error } = await supabase.rpc('admin_delete_announcement', { p_id: id });
+    if (error) return alert('❌ ' + error.message);
+    await load();
+  }
+
   if (!ready) return <SkeletonPage />;
   if (!me?.isAdmin) return <p className="font-bold text-red-600">⛔ You do not have admin access.</p>;
 
@@ -237,7 +332,8 @@ export default function Admin() {
             { l: '💸 ' + t('withdraw') + ' (complete)', v: '$' + (overview.withdrawn || 0).toFixed(2) },
             { l: '⏳ Pending withdrawals', v: overview.pendingWd },
             { l: '➕ ' + t('addFund'), v: '$' + (overview.funds || 0).toFixed(2) },
-            { l: '👑 ' + t('siteRevenue'), v: '$' + (overview.revenue || 0).toFixed(2) }
+            { l: '👑 ' + t('siteRevenue'), v: '$' + (overview.revenue || 0).toFixed(2) },
+            ...(me?.isSuper || me?.perms?.includes('tasks') ? [{ l: '🧾 Pending reviews', v: adminSubmissions.filter((item) => item.status === 'on_review').length }] : [])
           ].map((s) => (
             <div key={s.l} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
               <p className="text-sm text-gray-500">{s.l}</p>
@@ -300,6 +396,7 @@ export default function Admin() {
         <div className="space-y-3">
           <input placeholder={t('search')} value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full max-w-sm rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
+          {roleSummaryError && <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{roleSummaryError}</p>}
           {filteredUsers.map((u) => (
             <div key={u.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
               <div className="flex flex-wrap items-center gap-2">
@@ -309,6 +406,11 @@ export default function Admin() {
                   {u.status}{u.status_reason ? ' — ' + u.status_reason : ''}
                 </span>
                 {u.is_admin && <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-700 dark:bg-red-900 dark:text-red-300">SUPER ADMIN</span>}
+                {userRoleSummary[u.id] && (
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                    Roles: {[userRoleSummary[u.id].submissions_made > 0 ? 'Worker' : '', userRoleSummary[u.id].tasks_posted > 0 ? 'Advertiser' : ''].filter(Boolean).join(' · ') || 'Member'}
+                  </span>
+                )}
                 {Array.isArray(u.admin_permissions) && u.admin_permissions.length > 0 && (
                   <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-700 dark:bg-orange-900 dark:text-orange-300">SUB-ADMIN: {u.admin_permissions.join(', ')}</span>
                 )}
@@ -317,8 +419,8 @@ export default function Admin() {
                 {u.status !== 'active' && <button onClick={() => setStatus(u, 'active')} className="rounded-lg bg-green-600 px-3 py-1 font-semibold text-white">Activate</button>}
                 {u.status !== 'restricted' && <button onClick={() => setStatus(u, 'restricted')} className="rounded-lg bg-orange-500 px-3 py-1 font-semibold text-white">Restrict</button>}
                 {u.status !== 'suspended' && <button onClick={() => setStatus(u, 'suspended')} className="rounded-lg bg-red-600 px-3 py-1 font-semibold text-white">Suspend</button>}
-                <button onClick={() => adjustBalance(u)} className="rounded-lg bg-blue-600 px-3 py-1 font-semibold text-white">💰 Adjust balance</button>
-                {me?.isSuper && <button onClick={() => setSelectedUser(selectedUser?.id === u.id ? null : u)} className="rounded-lg bg-purple-600 px-3 py-1 font-semibold text-white">🛡️ Sub-admin</button>}
+                {me?.isSuper && !u.is_admin && <button onClick={() => adjustBalance(u)} className="rounded-lg bg-blue-600 px-3 py-1 font-semibold text-white">💰 Adjust balance</button>}
+                {me?.isSuper && u.id !== me.userId && !u.is_admin && <button onClick={() => setSelectedUser(selectedUser?.id === u.id ? null : u)} className="rounded-lg bg-purple-600 px-3 py-1 font-semibold text-white">🛡️ Sub-admin</button>}
               </div>
               {me?.isSuper && selectedUser?.id === u.id && (
                 <div className="mt-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-950">
@@ -465,7 +567,13 @@ export default function Admin() {
               return (
                 <div key={a.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                   <p className="whitespace-pre-wrap text-sm leading-6">{a.message}</p>
-                  <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800">👍 {ups} · 👎 {downs} · {new Date(a.created_at).toLocaleString()}</p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800">
+                    <span>👍 {ups} · 👎 {downs} · {new Date(a.created_at).toLocaleString()}</span>
+                    <span className="flex gap-2">
+                      <button type="button" onClick={() => editAnnouncement(a.id, a.message)} className="font-semibold text-blue-700 dark:text-blue-300">Edit</button>
+                      <button type="button" onClick={() => deleteAnnouncement(a.id)} className="font-semibold text-rose-600">Delete</button>
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -473,7 +581,90 @@ export default function Admin() {
         </div>
       )}
 
-      {tab === 'reports' && (
+            {tab === 'tasks' && (
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">TASK MODERATION</p>
+            <h2 className="mt-1 text-xl font-bold">Campaigns and worker submissions</h2>
+            <p className="mt-1 text-sm text-gray-500">Review proof, approve or reject submissions, and pause or resume campaigns. Admin moderation never triggers a poster refund.</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-blue-700 dark:bg-blue-950 dark:text-blue-300">{adminTasks.length} campaigns</span>
+              <span className="rounded-full bg-amber-50 px-3 py-1.5 text-amber-700 dark:bg-amber-950 dark:text-amber-300">{adminSubmissions.filter((item) => item.status === 'on_review').length} awaiting review</span>
+            </div>
+          </div>
+          <ProofReview tasks={adminTasks} subs={adminSubmissions} onChanged={load} adminMode />
+        </section>
+      )}
+
+      {tab === 'referrals' && (
+        <section className="space-y-3">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <h2 className="text-lg font-bold">Referral and bonus overview</h2>
+            <p className="mt-1 text-sm text-gray-500">Read-only referral activity. Bonus balances cannot be manually edited from this panel.</p>
+          </div>
+          {referralError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{referralError}</p>}
+          {referralRows.length === 0 && !referralError && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-gray-500">No referral activity yet.</p>}
+          {referralRows.map((row) => (
+            <article key={row.referrer_id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><strong>@{row.username}</strong><p className="mt-1 font-mono text-xs text-gray-500">{row.referral_code}</p></div>
+                <div className="flex gap-4 text-right">
+                  <div><p className="text-xs text-gray-500">Referrals</p><strong>{row.referred_count}</strong></div>
+                  <div><p className="text-xs text-gray-500">Referral bonus</p><strong>{Number(row.referral_bonus || 0).toFixed(2)} USDT</strong></div>
+                </div>
+              </div>
+              {row.last_referral_at && <p className="mt-2 text-xs text-gray-500">Latest referral: {new Date(row.last_referral_at).toLocaleString()}</p>}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {tab === 'audit' && (
+        <section className="space-y-3">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <h2 className="text-lg font-bold">Administrative audit trail</h2>
+            <p className="mt-1 text-sm text-gray-500">Latest 100 administrative changes. Sensitive payment notes and proof content are not stored in audit metadata.</p>
+          </div>
+          {auditError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{auditError}</p>}
+          {auditLogs.length === 0 && !auditError && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-gray-500">No administrative activity recorded yet.</p>}
+          {auditLogs.map((entry) => (
+            <article key={entry.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>{entry.action}</strong>
+                <time className="text-xs text-gray-500">{new Date(entry.created_at).toLocaleString()}</time>
+              </div>
+              <p className="mt-1 text-xs text-gray-500">{entry.entity_type} · {entry.entity_id || '—'} · actor {String(entry.actor_id || 'unknown').slice(0, 8)}</p>
+              {entry.metadata && Object.keys(entry.metadata).length > 0 && (
+                <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-50 p-2 text-xs dark:bg-gray-800">{JSON.stringify(entry.metadata, null, 2)}</pre>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {tab === 'platform' && (
+        <section className="max-w-3xl space-y-4">
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <h2 className="text-lg font-bold">Task category and platform settings</h2>
+            <p className="mt-1 text-sm text-gray-500">Choose which built-in campaign categories appear in the worker marketplace and advertiser wizard. “Other” must remain enabled.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {DEFAULT_TASK_CATEGORY_IDS.map((id) => (
+                <label key={id} className="flex items-center gap-3 rounded-xl border border-gray-200 p-3 text-sm font-semibold dark:border-gray-700">
+                  <input type="checkbox" checked={taskCategories.includes(id)} disabled={id === 'other'}
+                    onChange={(event) => setTaskCategories((current) => event.target.checked ? [...current, id] : current.filter((value) => value !== id))}
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600" />
+                  <span>{TASK_CATEGORY_LABEL_KEYS[id] ? t(TASK_CATEGORY_LABEL_KEYS[id]) : id}</span>
+                  {id === 'other' && <span className="ml-auto text-xs text-gray-500">Required</span>}
+                </label>
+              ))}
+            </div>
+            {platformMessage && <p role="status" className="mt-3 text-sm font-semibold">{platformMessage}</p>}
+            <button type="button" onClick={saveTaskCategories} className="mt-4 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white">Save category settings</button>
+          </div>
+        </section>
+      )}
+
+{tab === 'reports' && (
         <div className="space-y-3">
           {reports.length === 0 && <p className="text-gray-500">No reports. (Users with 3+ reports appear here)</p>}
           {reports.map((r) => {

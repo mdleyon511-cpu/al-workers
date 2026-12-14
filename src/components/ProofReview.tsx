@@ -18,11 +18,13 @@ type WorkerStats = {
 export default function ProofReview({
   tasks,
   subs,
-  onChanged
+  onChanged,
+  adminMode = false
 }: {
   tasks: any[];
   subs: any[];
   onChanged: () => void | Promise<void>;
+  adminMode?: boolean;
 }) {
   const [zoom, setZoom] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -142,7 +144,7 @@ export default function ProofReview({
     setTaskBusyId(taskId);
     try {
       const supabase = createClient();
-      const { error } = await supabase.rpc('set_task_paused', {
+      const { error } = await supabase.rpc(adminMode ? 'admin_set_task_paused' : 'set_task_paused', {
         p_task: taskId,
         p_paused: paused
       });
@@ -292,7 +294,7 @@ export default function ProofReview({
                         {t('resumeTask')}
                       </button>
                     )}
-                    {(task.status === 'active' || task.status === 'paused') && unusedSlots > 0 && (
+                    {!adminMode && (task.status === 'active' || task.status === 'paused') && unusedSlots > 0 && (
                       <button type="button" disabled={isBusy} onClick={() => cancelTask(task)}
                         className="al-control min-h-9 rounded-lg border-rose-200 px-3 text-xs text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300">
                         {t('cancelAndRefund')}
