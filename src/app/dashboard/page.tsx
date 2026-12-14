@@ -68,7 +68,7 @@ export default function Dashboard() {
             .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
             .order('created_at', { ascending: false }),
           supabase.from('tasks')
-            .select('id, title, price, workers, filled, category, created_at, poster, profiles!tasks_poster_fkey(username)')
+            .select('id, title, price, workers, filled, category, created_at, poster, profiles:public_profiles!tasks_poster_fkey(username)')
             .eq('status', 'active')
             .order('created_at', { ascending: false })
             .limit(12)

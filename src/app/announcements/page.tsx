@@ -26,7 +26,7 @@ export default function Announcements() {
       }
       const [{ data: announcements, error: announcementsError }, { data: voteData, error: voteError }] = await Promise.all([
         supabase.from('announcements').select('*').order('created_at', { ascending: false }),
-        supabase.from('announcement_votes').select('*')
+        supabase.rpc('get_announcement_vote_summary')
       ]);
       if (announcementsError) throw announcementsError;
       if (voteError) throw voteError;
@@ -48,16 +48,13 @@ export default function Announcements() {
     setVoting(id);
     setError('');
     const supabase = createClient();
-    const existing = votes.find((item) => item.announcement_id === id && item.user === myId);
-    let result;
-    if (existing) {
-      result = existing.vote === value
-        ? await supabase.from('announcement_votes').delete().eq('id', existing.id)
-        : await supabase.from('announcement_votes').update({ vote: value }).eq('id', existing.id);
-    } else {
-      result = await supabase.from('announcement_votes').insert({ announcement_id: id, user: myId, vote: value });
-    }
-    if (result.error) setError(result.error.message);
+    const existing = votes.find((item) => item.announcement_id === id);
+    const nextVote = existing?.my_vote === value ? null : value;
+    const { error: voteError } = await supabase.rpc('set_announcement_vote', {
+      p_announcement: id,
+      p_vote: nextVote
+    });
+    if (voteError) setError(voteError.message);
     else await load();
     setVoting(null);
   }
@@ -106,9 +103,10 @@ export default function Announcements() {
           )}
 
           {list.map((announcement, index) => {
-            const ups = votes.filter((item) => item.announcement_id === announcement.id && item.vote === 1).length;
-            const downs = votes.filter((item) => item.announcement_id === announcement.id && item.vote === -1).length;
-            const mine = votes.find((item) => item.announcement_id === announcement.id && item.user === myId);
+            const summary = votes.find((item) => item.announcement_id === announcement.id);
+            const ups = Number(summary?.upvotes || 0);
+            const downs = Number(summary?.downvotes || 0);
+            const mine = summary;
             const isLatest = announcement.id === latestId;
             return (
               <article key={announcement.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-900">
@@ -124,14 +122,14 @@ export default function Announcements() {
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('announcementFeedback')}</span>
                     <div className="flex gap-2">
                       <button type="button" disabled={!myId || voting === announcement.id} onClick={() => vote(announcement.id, 1)}
-                        aria-pressed={mine?.vote === 1}
+                        aria-pressed={mine?.my_vote === 1}
                         className={'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' + (mine?.vote === 1
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
                           : 'border-slate-200 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-emerald-950/30')}>
                         <span aria-hidden="true">↑</span> {ups}
                       </button>
                       <button type="button" disabled={!myId || voting === announcement.id} onClick={() => vote(announcement.id, -1)}
-                        aria-pressed={mine?.vote === -1}
+                        aria-pressed={mine?.my_vote === -1}
                         className={'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' + (mine?.vote === -1
                           ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300'
                           : 'border-slate-200 text-slate-600 hover:border-rose-300 hover:bg-rose-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-rose-950/30')}>

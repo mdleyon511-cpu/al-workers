@@ -57,7 +57,7 @@ export default function MyTask() {
 
       const [mineResult, tasksResult] = await Promise.all([
         supabase.from('submissions')
-          .select('*, tasks(id, title, price, poster, status, created_at, proof_screenshot_instruction, proof_text_instruction, profiles!tasks_poster_fkey(username))')
+          .select('*, tasks(id, title, price, poster, status, created_at, proof_screenshot_instruction, proof_text_instruction, profiles:public_profiles!tasks_poster_fkey(username))')
           .eq('worker', profile.id)
           .order('created_at', { ascending: false }),
         supabase.from('tasks')
@@ -76,7 +76,7 @@ export default function MyTask() {
       const taskIds = taskList.map((item) => item.id);
       if (taskIds.length > 0) {
         const { data: posted, error: postedError } = await supabase.from('submissions')
-          .select('*, tasks(title, price, status), profiles!submissions_worker_fkey(username)')
+          .select('*, tasks(title, price, status), profiles:public_profiles!submissions_worker_fkey(username)')
           .in('task_id', taskIds)
           .order('created_at', { ascending: false });
 

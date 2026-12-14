@@ -23,11 +23,11 @@ export default function Referral() {
         if (!p) throw new Error('Profile could not be loaded. Run supabase/migration-3-fix.sql in the Supabase SQL Editor, then refresh.');
         setProfile(p);
         const [refs, tx] = await Promise.all([
-          supabase.from('profiles').select('username, name, created_at').eq('referred_by', p.id).order('created_at', { ascending: false }),
+          supabase.rpc('get_my_referrals'),
           supabase.from('transactions').select('amount, created_at').eq('user', p.id).eq('type', 'referral_bonus')
         ]);
-        if (refs.error) console.error('[referral] refs:', refs.error.message);
-        if (tx.error) console.error('[referral] tx:', tx.error.message);
+        if (refs.error) throw refs.error;
+        if (tx.error) throw tx.error;
         setReferred(refs.data || []);
         setBonuses(tx.data || []);
       } catch (e: any) {

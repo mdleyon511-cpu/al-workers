@@ -103,7 +103,7 @@ export default function AdvertiserDashboard() {
         setSubs([]);
       } else {
         const submissionResult = await supabase.from('submissions')
-          .select('id, task_id, worker, status, created_at, reject_reason, screenshot_url, text_proof, tasks(title, price, status, proof_screenshot_instruction, proof_text_instruction), profiles!submissions_worker_fkey(username)')
+          .select('id, task_id, worker, status, created_at, reject_reason, screenshot_url, text_proof, tasks(title, price, status, proof_screenshot_instruction, proof_text_instruction), profiles:public_profiles!submissions_worker_fkey(username)')
           .in('task_id', ids)
           .order('created_at', { ascending: false });
         if (submissionResult.error) throw submissionResult.error;

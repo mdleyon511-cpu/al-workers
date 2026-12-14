@@ -44,11 +44,10 @@ export default function SupportTicketDetail() {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) throw new Error(t('loginRequiredToSubmit'));
       const user = authData.user;
-      const { data: profile } = await supabase.from('profiles')
-        .select('is_admin, admin_permissions')
-        .eq('id', user.id).maybeSingle();
-      const admin = isSuperAdminEmail(user.email) || !!profile?.is_admin ||
-        (Array.isArray(profile?.admin_permissions) && profile.admin_permissions.includes('support'));
+      const { data: supportAccess, error: permissionError } = await supabase.rpc('can', {
+        p_permission: 'support'
+      });
+      const admin = isSuperAdminEmail(user.email) || (!permissionError && supportAccess === true);
       setIsAdmin(admin);
 
       const { data: ticketData, error: ticketError } = await supabase

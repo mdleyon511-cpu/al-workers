@@ -134,7 +134,7 @@ export default function FindTask() {
 
       let query = supabase
         .from('tasks')
-        .select('*, profiles!tasks_poster_fkey(username)')
+        .select('*, profiles:public_profiles!tasks_poster_fkey(username)')
         .eq('status', 'active');
 
       if (selectedCategory !== 'all') query = query.eq('category', selectedCategory);
