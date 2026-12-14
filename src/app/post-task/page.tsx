@@ -1,27 +1,33 @@
 'use client';
-import { useState } from 'react';
+
+import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { TASK_FEE_PERCENT } from '@/lib/constants';
-import { ensureProfile, notifyBalanceChanged } from '@/lib/profile';
-import ProofReview from '@/components/ProofReview';
+import { notifyBalanceChanged } from '@/lib/profile';
+
+type CampaignLink = { instruction: string; url: string };
+type WizardStep = 1 | 2 | 3;
+
+function Icon({ path, className = 'h-5 w-5' }: { path: string; className?: string }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d={path} /></svg>;
+}
 
 export default function PostTask() {
-  const [tab, setTab] = useState<'post' | 'proofs'>('post');
-  const [postedSubs, setPostedSubs] = useState<any[]>([]);
-  const [postedTasks, setPostedTasks] = useState<any[]>([]);
+  const [step, setStep] = useState<WizardStep>(1);
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [category, setCategory] = useState('other');
-  const [links, setLinks] = useState([{ instruction: '', url: '' }]);
+  const [links, setLinks] = useState<CampaignLink[]>([{ instruction: '', url: '' }]);
   const [price, setPrice] = useState('');
   const [workers, setWorkers] = useState('1');
   const [shot, setShot] = useState(false);
   const [shotInstruction, setShotInstruction] = useState('');
   const [textProof, setTextProof] = useState(true);
   const [textInstruction, setTextInstruction] = useState('');
-  const [msg, setMsg] = useState('');
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const { t } = useLang();
@@ -29,155 +35,219 @@ export default function PostTask() {
   const total = (Number(price) || 0) * (Number(workers) || 0);
   const fee = total * (TASK_FEE_PERCENT / 100);
   const grand = total + fee;
+  const input = 'al-field min-h-11 text-sm';
+  const categoryLabels: Record<string, string> = {
+    youtube: 'categoryYoutube', facebook: 'categoryFacebook', telegram: 'categoryTelegram',
+    website_visit: 'categoryWebsiteVisit', app_install: 'categoryAppInstall',
+    social_media: 'categorySocialMedia', other: 'categoryOther'
+  };
 
-  function updateLink(i: number, field: 'instruction' | 'url', value: string) {
-    const next = [...links];
-    next[i] = { ...next[i], [field]: value };
-    setLinks(next);
+  function updateLink(index: number, field: 'instruction' | 'url', value: string) {
+    setLinks((current) => current.map((item, i) => i === index ? { ...item, [field]: value } : item));
   }
 
-  async function loadPosted() {
-    try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const p = await ensureProfile(supabase, user);
-      if (!p) return;
-      const { data: myTasks } = await supabase.from('tasks')
-        .select('id, title, price, workers, filled, status, created_at')
-        .eq('poster', p.id)
-        .order('created_at', { ascending: false });
-      const taskList = myTasks || [];
-      setPostedTasks(taskList);
-      const ids = taskList.map((x) => x.id);
-      if (ids.length === 0) { setPostedSubs([]); return; }
-      const { data: posted } = await supabase
-        .from('submissions')
-        .select('*, tasks(title, price, status), profiles!submissions_worker_fkey(username)')
-        .in('task_id', ids)
-        .order('created_at', { ascending: false });
-      setPostedSubs(posted || []);
-    } catch (e) { console.error(e); }
+  function validateStep(target: WizardStep) {
+    if (target === 1) {
+      if (title.trim().length < 3 || title.trim().length > 120) return t('campaignDetailsRequired');
+      if (details.trim().length < 10) return t('campaignDetailsRequired');
+      const activeLinks = links.filter((item) => item.url.trim());
+      if (!activeLinks.length) return t('campaignLinkRequired');
+      for (const item of activeLinks) {
+        try {
+          const parsed = new URL(item.url.trim());
+          if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return t('campaignLinkInvalid');
+        } catch {
+          return t('campaignLinkInvalid');
+        }
+      }
+    }
+
+    if (target === 2) {
+      const amount = Number(price);
+      const count = Number(workers);
+      if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(count) || !Number.isInteger(count) || count < 1 || count > 2147483647) return t('campaignBudgetInvalid');
+      if (!Number.isFinite(total) || total <= 0) return t('campaignBudgetInvalid');
+      if (!shot && !textProof) return t('campaignProofRequired');
+      if (shot && !shotInstruction.trim()) return t('campaignShotInstructionRequired');
+      if (textProof && !textInstruction.trim()) return t('campaignTextInstructionRequired');
+    }
+
+    return '';
   }
 
-  async function post(e: any) {
-    e.preventDefault();
-    setMsg('');
-    const validLinks = links.filter((l) => l.url.trim() !== '');
-    if (validLinks.length === 0) { setMsg('Add at least one link.'); return; }
-    if (!shot && !textProof) { setMsg('Select at least one proof type.'); return; }
-    if (shot && !shotInstruction.trim()) { setMsg('Describe what screenshot is required.'); return; }
-    if (textProof && !textInstruction.trim()) { setMsg('Describe what text proof is required.'); return; }
-    if (total <= 0) { setMsg('Enter a valid price and worker count.'); return; }
+  function goNext() {
+    setMessage('');
+    const error = validateStep(step);
+    if (error) {
+      setMessage(error);
+      return;
+    }
+    setStep((current) => Math.min(3, current + 1) as WizardStep);
+  }
+
+  function goBack() {
+    setMessage('');
+    setStep((current) => Math.max(1, current - 1) as WizardStep);
+  }
+
+  async function launch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step !== 3) {
+      goNext();
+      return;
+    }
+    setMessage('');
+    const detailError = validateStep(1);
+    const budgetError = validateStep(2);
+    if (detailError || budgetError) {
+      setMessage(detailError || budgetError);
+      setStep(detailError ? 1 : 2);
+      return;
+    }
+
+    if (!window.confirm(t('campaignLaunchConfirmation') + '\n\n' + t('campaignTotalCharge') + ': ' + grand.toFixed(2) + ' USDT')) return;
+
     setBusy(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.rpc('post_task', {
-        p_title: title, p_details: details, p_links: validLinks,
-        p_price: Number(price), p_workers: Number(workers),
-        p_proof_screenshot: shot, p_proof_text: textProof,
-        p_proof_screenshot_instruction: shot ? shotInstruction : '',
-        p_proof_text_instruction: textProof ? textInstruction : '',
+      const validLinks = links.filter((item) => item.url.trim()).map((item) => ({
+        instruction: item.instruction.trim(),
+        url: item.url.trim()
+      }));
+      const { data, error } = await supabase.rpc('post_task', {
+        p_title: title.trim(),
+        p_details: details.trim(),
+        p_links: validLinks,
+        p_price: Number(price),
+        p_workers: Number(workers),
+        p_proof_screenshot: shot,
+        p_proof_text: textProof,
+        p_proof_screenshot_instruction: shot ? shotInstruction.trim() : '',
+        p_proof_text_instruction: textProof ? textInstruction.trim() : '',
         p_category: category || 'other'
       });
-      if (error) { setMsg('❌ ' + error.message); return; }
+      if (error) {
+        setMessage('❌ ' + error.message);
+        return;
+      }
       notifyBalanceChanged();
-      setMsg('✅ Task launched! ' + grand.toFixed(2) + ' USDT deducted from your balance.');
-      loadPosted();
-      setTimeout(() => router.push('/my-task'), 1500);
-    } catch (e: any) {
-      setMsg('❌ ' + (e?.message || 'Error'));
-    } finally { setBusy(false); }
+      const campaignId = typeof data === 'string' ? data : '';
+      router.push(campaignId ? '/advertiser?created=1' : '/advertiser');
+    } catch (error: any) {
+      console.error('[post-task] launch failed:', error);
+      setMessage('❌ ' + (error?.message || t('requestFailed')));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const input = 'w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700';
+  const stepItems = [
+    { value: 1 as WizardStep, title: t('campaignStepDetails'), note: t('campaignStepOneHelp') },
+    { value: 2 as WizardStep, title: t('campaignStepBudget'), note: t('campaignStepTwoHelp') },
+    { value: 3 as WizardStep, title: t('campaignStepReview'), note: t('campaignStepThreeHelp') }
+  ];
 
   return (
-    <div className="mx-auto max-w-xl">
-      <h1 className="mb-4 text-2xl font-bold">📤 {t('postTask')}</h1>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <button onClick={() => setTab('post')}
-          className={'rounded-lg px-4 py-2 text-sm font-semibold transition ' + (tab === 'post' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white' : 'border border-gray-300 dark:border-gray-700')}>
-          📤 {t('postTask')}
-        </button>
-        <button onClick={() => { setTab('proofs'); loadPosted(); }}
-          className={'rounded-lg px-4 py-2 text-sm font-semibold transition ' + (tab === 'proofs' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white' : 'border border-gray-300 dark:border-gray-700')}>
-          📋 {t('postedTasks')}
-        </button>
+    <div className="al-enter mx-auto max-w-4xl space-y-6 pb-8">
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="al-page-eyebrow">{t('advertiserWorkspace')}</p>
+          <h1 className="al-page-title mt-1">{t('campaignWizardTitle')}</h1>
+          <p className="al-page-description max-w-2xl">{t('campaignWizardDescription')}</p>
+        </div>
+        <Link href="/advertiser" className="al-control min-h-10 rounded-xl px-4 text-xs">{t('viewCampaigns')} →</Link>
+      </section>
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        {stepItems.map((item) => (
+          <button key={item.value} type="button" disabled={item.value > step} onClick={() => { setMessage(''); setStep(item.value); }}
+            className={'rounded-2xl border p-3 text-left transition disabled:cursor-default ' + (step === item.value
+              ? 'border-blue-500 bg-blue-50 dark:border-blue-700 dark:bg-blue-950/40'
+              : item.value < step
+                ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/25'
+                : 'border-[var(--al-border)] bg-[var(--al-surface)]')}>
+            <span className="flex items-center gap-2">
+              <span className={'flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold ' + (item.value < step ? 'bg-emerald-600 text-white' : step === item.value ? 'bg-blue-600 text-white' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)]')}>{item.value < step ? '✓' : item.value}</span>
+              <span className="text-sm font-extrabold">{item.title}</span>
+            </span>
+            <span className="mt-2 block text-[11px] leading-5 text-[var(--al-muted)]">{item.note}</span>
+          </button>
+        ))}
       </div>
 
-      {tab === 'proofs' && <ProofReview tasks={postedTasks} subs={postedSubs} onChanged={loadPosted} />}
+      <form onSubmit={launch} className="space-y-5">
+        {step === 1 && (
+          <section className="al-card space-y-5 p-5 sm:p-7">
+            <div><p className="al-page-eyebrow">{t('campaignBasics')}</p><h2 className="mt-1 text-xl font-extrabold">{t('campaignStepDetails')}</h2><p className="mt-1 text-sm text-[var(--al-muted)]">{t('campaignStepOneHelp')}</p></div>
+            <label className="block space-y-2 text-sm font-bold"><span>{t('title')}</span><input required minLength={3} maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t('campaignTitlePlaceholder')} className={input} /></label>
+            <label className="block space-y-2 text-sm font-bold"><span>{t('details')}</span><textarea required minLength={10} maxLength={5000} rows={6} value={details} onChange={(event) => setDetails(event.target.value)} placeholder={t('campaignDescriptionPlaceholder')} className="al-field min-h-32 resize-y text-sm" /><span className="block text-right text-[10px] font-medium text-[var(--al-muted)]">{details.length}/5000</span></label>
+            <label className="block space-y-2 text-sm font-bold"><span>{t('category')}</span><select value={category} onChange={(event) => setCategory(event.target.value)} className={input}><option value="youtube">{t('categoryYoutube')}</option><option value="facebook">{t('categoryFacebook')}</option><option value="telegram">{t('categoryTelegram')}</option><option value="website_visit">{t('categoryWebsiteVisit')}</option><option value="app_install">{t('categoryAppInstall')}</option><option value="social_media">{t('categorySocialMedia')}</option><option value="other">{t('categoryOther')}</option></select></label>
 
-      {tab === 'post' && (
-      <form onSubmit={post} className="space-y-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <input required placeholder={t('title')} value={title} onChange={(e) => setTitle(e.target.value)} className={input} />
-        <textarea required placeholder={t('details')} value={details} onChange={(e) => setDetails(e.target.value)} rows={4} className={input} />
-        <label className="block space-y-1 text-sm font-semibold">
-          <span>{t('category')}</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className={input}>
-            <option value="youtube">{t('categoryYoutube')}</option>
-            <option value="facebook">{t('categoryFacebook')}</option>
-            <option value="telegram">{t('categoryTelegram')}</option>
-            <option value="website_visit">{t('categoryWebsiteVisit')}</option>
-            <option value="app_install">{t('categoryAppInstall')}</option>
-            <option value="social_media">{t('categorySocialMedia')}</option>
-            <option value="other">{t('categoryOther')}</option>
-          </select>
-        </label>
-
-        <div className="space-y-3 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
-          <p className="text-sm font-semibold">🔗 {t('links')}</p>
-          {links.map((l, i) => (
-            <div key={i} className="space-y-2 rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-              <input placeholder={t('linkInstruction')} value={l.instruction} onChange={(e) => updateLink(i, 'instruction', e.target.value)} className={input} />
-              <input required placeholder={t('linkUrl')} value={l.url} onChange={(e) => updateLink(i, 'url', e.target.value)} className={input} />
-              {links.length > 1 && (
-                <button type="button" onClick={() => setLinks(links.filter((_, j) => j !== i))}
-                  className="text-sm font-semibold text-red-600">✕ Remove link</button>
-              )}
+            <div className="space-y-3 rounded-2xl border border-[var(--al-border)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-extrabold">{t('links')}</h3><p className="mt-1 text-xs text-[var(--al-muted)]">{t('campaignLinksHelp')}</p></div><span className="rounded-full bg-[var(--al-surface-soft)] px-2.5 py-1 text-[10px] font-bold">{links.length}</span></div>
+              {links.map((item, index) => (
+                <div key={index} className="space-y-3 rounded-xl bg-[var(--al-surface-soft)] p-3">
+                  <div className="flex items-center justify-between gap-2"><span className="text-xs font-extrabold">{t('campaignLinkNumber')} {index + 1}</span>{links.length > 1 && <button type="button" onClick={() => setLinks((current) => current.filter((_, i) => i !== index))} className="text-xs font-bold text-rose-600">{t('removeLink')}</button>}</div>
+                  <input value={item.url} onChange={(event) => updateLink(index, 'url', event.target.value)} placeholder={t('linkUrl')} type="url" className={input} />
+                  <input value={item.instruction} onChange={(event) => updateLink(index, 'instruction', event.target.value)} placeholder={t('linkInstruction')} className={input} />
+                </div>
+              ))}
+              <button type="button" onClick={() => setLinks((current) => [...current, { instruction: '', url: '' }])} className="al-control min-h-10 rounded-xl px-3 text-xs">+ {t('addAnotherLink')}</button>
             </div>
-          ))}
-          <button type="button" onClick={() => setLinks([...links, { instruction: '', url: '' }])}
-            className="rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-            {t('addAnotherLink')}
-          </button>
+          </section>
+        )}
+
+        {step === 2 && (
+          <section className="al-card space-y-5 p-5 sm:p-7">
+            <div><p className="al-page-eyebrow">{t('campaignBudget')}</p><h2 className="mt-1 text-xl font-extrabold">{t('campaignStepBudget')}</h2><p className="mt-1 text-sm text-[var(--al-muted)]">{t('campaignStepTwoHelp')}</p></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-2 text-sm font-bold"><span>{t('price')}</span><div className="relative"><input required type="number" min="0.01" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className={input + ' pr-20'} /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[var(--al-muted)]">USDT / task</span></div></label>
+              <label className="block space-y-2 text-sm font-bold"><span>{t('workers')}</span><input required type="number" min="1" step="1" value={workers} onChange={(event) => setWorkers(event.target.value)} className={input} /></label>
+            </div>
+
+            <fieldset className="space-y-4 rounded-2xl border border-[var(--al-border)] p-4">
+              <legend className="px-2 text-sm font-extrabold">{t('proofType')}</legend>
+              <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={shot} onChange={(event) => setShot(event.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600" /><span>{t('screenshot')}</span></label>
+              {shot && <label className="block space-y-2 text-xs font-bold"><span>{t('screenshotInstruction')}</span><input required value={shotInstruction} onChange={(event) => setShotInstruction(event.target.value)} placeholder={t('campaignScreenshotHelpPlaceholder')} className={input} /></label>}
+              <label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={textProof} onChange={(event) => setTextProof(event.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600" /><span>{t('text')}</span></label>
+              {textProof && <label className="block space-y-2 text-xs font-bold"><span>{t('textInstruction')}</span><input required value={textInstruction} onChange={(event) => setTextInstruction(event.target.value)} placeholder={t('campaignTextHelpPlaceholder')} className={input} /></label>}
+            </fieldset>
+
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 dark:border-blue-900 dark:bg-blue-950/35">
+              <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-extrabold">{t('campaignBudgetPreview')}</h3><p className="mt-1 text-xs leading-5 text-blue-800/80 dark:text-blue-200/80">{t('campaignBudgetHelp')}</p></div><Icon path="M12 8c-2.2 0-4 1-4 2.2s1.8 2.2 4 2.2 4 1 4 2.2-1.8 2.2-4 2.2m0-11v14m8-7a8 8 0 11-16 0 8 8 0 0116 0z" className="h-6 w-6 text-blue-700 dark:text-blue-300" /></div>
+              <div className="mt-4 space-y-2 text-sm"><p className="flex justify-between gap-3"><span>{t('campaignRewardTotal')}</span><strong>{'$' + total.toFixed(2)} USDT</strong></p><p className="flex justify-between gap-3"><span>{t('campaignPlatformFee')}</span><strong>{'$' + fee.toFixed(2)} USDT</strong></p><p className="flex justify-between gap-3 border-t border-blue-200 pt-3 text-base dark:border-blue-900"><span className="font-extrabold">{t('campaignTotalCharge')}</span><strong className="text-blue-800 dark:text-blue-200">{'$' + grand.toFixed(2)} USDT</strong></p></div>
+            </div>
+          </section>
+        )}
+
+        {step === 3 && (
+          <section className="space-y-4">
+            <div className="al-card p-5 sm:p-7">
+              <p className="al-page-eyebrow">{t('campaignPreview')}</p><h2 className="mt-1 text-xl font-extrabold">{t('campaignStepReview')}</h2><p className="mt-1 text-sm text-[var(--al-muted)]">{t('campaignPreviewHelp')}</p>
+              <div className="mt-5 rounded-2xl border border-[var(--al-border)] p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">{t(categoryLabels[category] || 'categoryOther')}</span><span className="text-xs font-semibold text-[var(--al-muted)]">{workers} {t('campaignWorkerSlots')}</span></div>
+                <h3 className="mt-4 text-lg font-extrabold">{title || t('campaignTitlePlaceholder')}</h3>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]">{details || t('campaignDescriptionPlaceholder')}</p>
+                <div className="mt-4 space-y-2">{links.filter((item) => item.url.trim()).map((item, index) => <div key={index} className="rounded-xl bg-[var(--al-surface-soft)] p-3"><p className="text-xs font-bold">{t('campaignLinkNumber')} {index + 1}</p><p className="mt-1 break-all text-xs text-blue-700 dark:text-blue-300">{item.url}</p>{item.instruction && <p className="mt-1 text-xs text-[var(--al-muted)]">{item.instruction}</p>}</div>)}</div>
+                <div className="mt-4 border-t border-[var(--al-border)] pt-4"><h4 className="text-xs font-extrabold uppercase tracking-wide text-[var(--al-muted)]">{t('campaignProofRules')}</h4>{shot && <p className="mt-2 text-sm">📷 {shotInstruction}</p>}{textProof && <p className="mt-2 text-sm">✎ {textInstruction}</p>}</div>
+              </div>
+            </div>
+            <div className="al-card p-5 sm:p-7">
+              <h3 className="text-base font-extrabold">{t('campaignSpendingOverview')}</h3>
+              <div className="mt-4 space-y-3 text-sm"><div className="flex justify-between gap-3"><span>{t('campaignRewardPerWorker')}</span><strong>{'$' + (Number(price) || 0).toFixed(2)} USDT</strong></div><div className="flex justify-between gap-3"><span>{t('workers')}</span><strong>{workers}</strong></div><div className="flex justify-between gap-3"><span>{t('campaignRewardTotal')}</span><strong>{'$' + total.toFixed(2)} USDT</strong></div><div className="flex justify-between gap-3"><span>{t('campaignPlatformFee')}</span><strong>{'$' + fee.toFixed(2)} USDT</strong></div><div className="flex justify-between gap-3 border-t border-[var(--al-border)] pt-3 text-base"><span className="font-extrabold">{t('campaignTotalCharge')}</span><strong className="font-extrabold text-blue-700 dark:text-blue-300">{'$' + grand.toFixed(2)} USDT</strong></div></div>
+              <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-800 dark:bg-amber-950/35 dark:text-amber-200">{t('campaignLaunchWarning')}</p>
+            </div>
+          </section>
+        )}
+
+        {message && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{message}</p>}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={goBack} disabled={step === 1 || busy} className="al-control min-h-11 rounded-xl px-5 text-sm disabled:cursor-not-allowed disabled:opacity-40">{t('campaignStepBack')}</button>
+          {step < 3 ? <button type="button" onClick={goNext} className="al-control al-control-primary min-h-11 rounded-xl px-6 text-sm">{t('campaignStepContinue')} <span className="ml-2">→</span></button>
+            : <button type="submit" disabled={busy} className="al-control al-control-primary min-h-11 rounded-xl px-6 text-sm disabled:cursor-not-allowed disabled:opacity-50"><Icon path="M5 12h14m-7-7 7 7-7 7" className="mr-2 h-4 w-4" />{busy ? t('campaignSaving') : t('campaignLaunchNow')}</button>}
         </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-sm text-gray-500">{t('price')}</label>
-            <input required type="number" step="0.01" min="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className={input} />
-          </div>
-          <div>
-            <label className="text-sm text-gray-500">{t('workers')}</label>
-            <input required type="number" min="1" value={workers} onChange={(e) => setWorkers(e.target.value)} className={input} />
-          </div>
-        </div>
-
-        <div className="rounded-lg bg-blue-50 p-3 text-sm dark:bg-blue-950">
-          <p>{t('totalPayment')}: <b>{total.toFixed(2)} USDT</b></p>
-          <p>{t('adminFee')}: <b>{fee.toFixed(2)} USDT</b></p>
-          <p className="text-base">{t('grandTotal')}: <b className="text-blue-600 dark:text-blue-400">{grand.toFixed(2)} USDT</b></p>
-        </div>
-
-        <fieldset className="space-y-3 rounded-lg border border-gray-300 p-3 dark:border-gray-700">
-          <legend className="px-1 text-sm font-semibold">{t('proofType')}</legend>
-          <label className="flex items-center gap-2 font-semibold">
-            <input type="checkbox" checked={shot} onChange={(e) => setShot(e.target.checked)} /> 📸 {t('screenshot')}
-          </label>
-          {shot && <input placeholder={t('screenshotInstruction')} value={shotInstruction} onChange={(e) => setShotInstruction(e.target.value)} className={input} />}
-          <label className="flex items-center gap-2 font-semibold">
-            <input type="checkbox" checked={textProof} onChange={(e) => setTextProof(e.target.checked)} /> 📝 {t('text')}
-          </label>
-          {textProof && <input placeholder={t('textInstruction')} value={textInstruction} onChange={(e) => setTextInstruction(e.target.value)} className={input} />}
-        </fieldset>
-
-        {msg && <p className="text-sm font-semibold">{msg}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-gradient-to-r from-blue-600 to-cyan-500 py-2.5 font-bold text-white disabled:opacity-50">
-          {busy ? t('loading') : t('postTask')}
-        </button>
       </form>
-      )}
     </div>
   );
 }

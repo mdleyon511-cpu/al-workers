@@ -164,7 +164,8 @@ export default function Dashboard() {
     { href: '/find-task', label: t('browseTasks'), detail: t('browseTasksDescription'), icon: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35', primary: true },
     { href: '/my-task', label: t('myTask'), detail: t('myTaskDescription'), icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2' },
     { href: '/withdraw', label: t('withdraw'), detail: t('withdrawDescription'), icon: 'M12 19V5m-7 7 7 7 7-7' },
-    { href: '/post-task', label: t('postTask'), detail: t('postTaskDescription'), icon: 'M12 4v16m8-8H4' }
+    { href: '/post-task', label: t('postTask'), detail: t('postTaskDescription'), icon: 'M12 4v16m8-8H4' },
+    { href: '/advertiser', label: t('advertiserDashboard'), detail: t('advertiserDashboardIntro'), icon: 'M3 4h18v16H3zM7 8h10M7 12h4m-4 4h10' }
   ];
 
   const statCards = [
@@ -247,7 +248,7 @@ export default function Dashboard() {
           </div>
           <Link href="/profile" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">{t('manageProfile')} →</Link>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {actions.map((action) => (
             <Link key={action.href} href={action.href} className={'group flex items-center gap-3 rounded-2xl border p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-md ' + (action.primary ? 'border-blue-200 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/35' : 'border-[var(--al-border)] bg-[var(--al-surface)]')}>
               <span className={'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ' + (action.primary ? 'bg-blue-600 text-white' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)]')}>

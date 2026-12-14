@@ -9,6 +9,7 @@ import { isSuperAdminEmail } from '@/lib/profile';
 
 const icons: Record<string, string> = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h14V10',
+  advertiser: 'M3 4h18v16H3zM7 8h10M7 12h4m-4 4h10',
   find: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35',
   mytask: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
   wallet: 'M3 7.5A2.5 2.5 0 015.5 5H20v14H5.5A2.5 2.5 0 013 16.5zM3 9h17M16 13h.01',
@@ -97,6 +98,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
   const main = [
     { href: '/dashboard', label: t('dashboard'), icon: icons.dashboard },
     { href: '/find-task', label: t('findTask'), icon: icons.find },
+    { href: '/advertiser', label: t('advertiserDashboard'), icon: icons.advertiser },
     { href: '/my-task', label: t('myTask'), icon: icons.mytask },
     { href: '/wallet', label: t('wallet'), icon: icons.wallet },
     { href: '/withdraw', label: t('withdraw'), icon: icons.withdraw },

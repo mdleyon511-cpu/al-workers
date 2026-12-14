@@ -36,3 +36,5 @@
 - উইথড্র (মিনিমাম ২ USDT, BNB Smart Chain), অ্যাড ফান্ড (অ্যাডমিন ভেরিফাই)
 - Support Ticket, Announcement + Vote, Guide & Rules, Dark/Light Mode
 - Admin প্যানেল: ইউজার/টাস্ক/উইথড্র/ফান্ড/রিপোর্ট ম্যানেজমেন্ট
+- Advertiser Dashboard: Campaign Overview, 3-step Task Wizard, Worker Progress, Budget/Spending Summary, Pause/Resume/Cancel ও Submission Review
+
