@@ -26,12 +26,12 @@
 - Preserved payment methods, fees, withdrawal minimums, escrow, balance calculations, transaction-ledger behavior, `protect_profile()`, proof/support storage migrations, logo/icon and SEO files.
 
 ## Automated checks
-- **ESLint:** PASS on the verified Vercel production build. Existing explicit-`any` and legacy effect-state findings remain warning-level; no lint error blocked the build.
-- **TypeScript:** PASS; Vercel reports `Finished TypeScript in 7.1s`.
-- **Next.js production build:** PASS; 25/25 static pages generated.
+- **ESLint:** PASS — `npm run lint` reported 113 warnings and 0 errors. Remaining warnings are existing explicit-`any`, effect-state patterns and `<img>` usage; they remain visible as warnings, not disabled.
+- **TypeScript:** PASS — `tsc --noEmit` passed; Next.js also reports `Finished TypeScript in 8.4s` during production build.
+- **Next.js production build:** PASS — compiled successfully and generated 25/25 static pages.
 - **Static routes/links:** reviewed App Router page routes and hardcoded internal links in app pages and navigation components; every extracted internal path mapped to an existing route, including the dynamic support-ticket route.
 - **Translations:** reviewed literal `t('key')` calls across app pages/components against both dictionaries. Added the single missing key, `walletLoadError`, to EN and BN.
-- **Production deployment:** PASS for commit `c44cf465a2ed018b245ccf0bdfd6a37f0cecb06a`; Vercel deployment `dpl_2M1RxhYXJa2RLMQL5RTXMqYhf3yk` reached `READY`, GitHub Vercel check succeeded, and `al-workers.vercel.app` was attached as an alias. This deployment predates the final translation-only correction in this commit.
+- **Production deployment:** PASS for final application commit `2b2e6b963591f72066ac2afc2ac58935e3902eeb`; Vercel deployment `dpl_434WfivmkaYR6zbNmewaA6try1op` reached `READY`, GitHub Vercel check succeeded, and `al-workers.vercel.app` is attached as an alias.
 - The production build runs `npm run lint && npm run typecheck && next build`; a clean deployment therefore verifies all three stages.
 
 ## Not performed / release caveats
