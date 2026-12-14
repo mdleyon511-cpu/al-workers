@@ -9,7 +9,8 @@ export function readSavedTaskIds(): string[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return [...new Set(parsed.filter((value): value is string => typeof value === 'string' && value.length > 0))];
+    const values = parsed.filter((value): value is string => typeof value === 'string' && value.length > 0);
+    return values.filter((value, index) => values.indexOf(value) === index);
   } catch (error) {
     console.warn('[saved-tasks] could not read saved task ids:', error);
     return [];
