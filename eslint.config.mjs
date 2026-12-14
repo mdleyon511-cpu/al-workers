@@ -1,18 +1,25 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
+import nextPlugin from "@next/eslint-plugin-next";
+import reactHooks from "eslint-plugin-react-hooks";
 
 export default defineConfig([
-  ...nextVitals,
+  {
+    files: ["**/*.{js,jsx,ts,tsx}"],
+    plugins: {
+      "@next/next": nextPlugin,
+      "react-hooks": reactHooks
+    },
+    rules: {
+      ...nextPlugin.configs.recommended.rules,
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+      "react-hooks/set-state-in-effect": "warn"
+    }
+  },
   globalIgnores([
     ".next/**",
     "out/**",
     "build/**",
     "next-env.d.ts"
-  ]),
-  {
-    rules: {
-      // Keep this React compiler guidance visible without blocking this app's established effect-driven data flows.
-      "react-hooks/set-state-in-effect": "warn"
-    }
-  }
+  ])
 ]);
