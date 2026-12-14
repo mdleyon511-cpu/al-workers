@@ -1,9 +1,13 @@
 'use client';
-import { Suspense, useEffect, useState } from 'react';
+
+import Link from 'next/link';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Captcha from '@/components/Captcha';
 import { getOrCreateDeviceId } from '@/lib/device';
+import { useLang } from '@/lib/i18n';
+import AuthLayout from '@/components/AuthLayout';
 
 function SignupForm() {
   const [email, setEmail] = useState('');
@@ -13,89 +17,208 @@ function SignupForm() {
   const [confirm, setConfirm] = useState('');
   const [referral, setReferral] = useState('');
   const [captchaOk, setCaptchaOk] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const params = useSearchParams();
+  const { t } = useLang();
 
   useEffect(() => {
     const ref = params.get('ref');
     if (ref) setReferral(ref);
   }, [params]);
 
-  async function signup(e: any) {
-    e.preventDefault();
+  async function signup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError('');
-    if (password !== confirm) { setError('দুটো পাসওয়ার্ড মিলছে না'); return; }
-    if (password.length < 6) { setError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'); return; }
-    if (!captchaOk) { setError('ক্যাপচার ভুল উত্তর দিয়েছেন!'); return; }
+
+    if (password !== confirm) {
+      setError(t('passwordsDoNotMatch'));
+      return;
+    }
+    if (password.length < 6) {
+      setError(t('passwordTooShort'));
+      return;
+    }
+    if (!captchaOk) {
+      setError(t('captchaIncorrect'));
+      return;
+    }
+
     setBusy(true);
-    const supabase = createClient();
-    const { error: err } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name, username, referral_code: referral, device_id: getOrCreateDeviceId() },
-        emailRedirectTo: window.location.origin + '/auth/callback'
+
+    try {
+      const supabase = createClient();
+      const { error: signupError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { name: name.trim(), username: username.trim(), referral_code: referral.trim(), device_id: getOrCreateDeviceId() },
+          emailRedirectTo: window.location.origin + '/auth/callback'
+        }
+      });
+
+      if (signupError) {
+        setError(signupError.message);
+        setBusy(false);
+        return;
       }
-    });
-    setBusy(false);
-    if (err) { setError(err.message); return; }
-    setSent(true);
+
+      setSent(true);
+    } catch (signupError) {
+      console.error('[signup] account creation failed:', signupError);
+      setError(t('authUnexpectedError'));
+      setBusy(false);
+    }
   }
 
-  function google() {
-    const supabase = createClient();
-    supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + '/auth/callback' }
-    });
+  async function google() {
+    setError('');
+    setBusy(true);
+    try {
+      const supabase = createClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/auth/callback' }
+      });
+
+      if (oauthError) {
+        setError(oauthError.message);
+        setBusy(false);
+      }
+    } catch (oauthError) {
+      console.error('[signup] Google sign up failed:', oauthError);
+      setError(t('authUnexpectedError'));
+      setBusy(false);
+    }
   }
 
   if (sent) {
     return (
-      <div className="mx-auto max-w-md rounded-xl border border-gray-200 p-6 text-center dark:border-gray-800">
-        <h1 className="text-2xl font-bold">✅ ইমেইল পাঠানো হয়েছে!</h1>
-        <p className="mt-3 text-gray-600 dark:text-gray-400">
-          আপনার ইমেইলে ({email}) একটি ভেরিফাই লিংক পাঠানো হয়েছে। লিংকে ক্লিক করলেই অ্যাকাউন্ট চালু হবে এবং 0.2 USDT ওয়েলকাম বোনাস পাবেন।
-        </p>
-      </div>
+      <AuthLayout
+        eyebrow={t('signup')}
+        title={t('checkYourEmail')}
+        description={t('verificationEmailSentDescription')}
+        footer={
+          <Link href="/login" className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            {t('backToLogin')}
+          </Link>
+        }
+      >
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/35">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-2xl text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+            ✓
+          </div>
+          <p className="mt-4 text-sm font-bold text-emerald-900 dark:text-emerald-200">{email}</p>
+          <p className="mt-2 text-sm leading-6 text-emerald-800 dark:text-emerald-300">{t('verificationEmailSentTip')}</p>
+        </div>
+        <button type="button" onClick={() => router.push('/login')} className="al-control al-control-primary mt-5 min-h-12 w-full rounded-xl">
+          {t('backToLogin')}
+        </button>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <h1 className="mb-4 text-2xl font-bold">Create Account 📝</h1>
-      <form onSubmit={signup} className="space-y-3 rounded-xl border border-gray-200 p-5 dark:border-gray-800">
-        <input required type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <input required placeholder="পুরো নাম (Name)" value={name} onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <input required placeholder="Username (ইউনিক হতে হবে)" value={username} onChange={(e) => setUsername(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <input required type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <input required type="password" placeholder="Confirm Password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <input placeholder="রেফারেল কোড (থাকলে)" value={referral} onChange={(e) => setReferral(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-        <Captcha onValid={setCaptchaOk} />
-        {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-blue-600 py-2.5 font-bold text-white disabled:opacity-50">
-          {busy ? 'অপেক্ষা করুন...' : 'Sign Up'}
+    <AuthLayout
+      eyebrow={t('signup')}
+      title={t('signupTitle')}
+      description={t('signupDescription')}
+      footer={
+        <>
+          {t('haveAccountAlready')}{' '}
+          <Link href="/login" className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            {t('signIn')}
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={signup} className="space-y-3.5">
+        <label className="block space-y-1.5 text-sm font-semibold">
+          <span>{t('emailAddress')}</span>
+          <input required type="email" autoComplete="email" inputMode="email" value={email}
+            onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" className="al-field" />
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm font-semibold">
+            <span>{t('fullName')}</span>
+            <input required autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}
+              placeholder={t('fullNamePlaceholder')} className="al-field" />
+          </label>
+          <label className="block space-y-1.5 text-sm font-semibold">
+            <span>{t('username')}</span>
+            <input required autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)}
+              placeholder={t('usernamePlaceholder')} className="al-field" />
+          </label>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm font-semibold">
+            <span>{t('password')}</span>
+            <input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={6}
+              value={password} onChange={(event) => setPassword(event.target.value)}
+              placeholder="••••••••" className="al-field" />
+          </label>
+          <label className="block space-y-1.5 text-sm font-semibold">
+            <span>{t('confirmPassword')}</span>
+            <input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={6}
+              value={confirm} onChange={(event) => setConfirm(event.target.value)}
+              placeholder="••••••••" className="al-field" />
+          </label>
+        </div>
+
+        <div className="flex justify-end">
+          <button type="button" onClick={() => setShowPassword((visible) => !visible)}
+            className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            {showPassword ? t('hidePassword') : t('showPassword')}
+          </button>
+        </div>
+
+        <label className="block space-y-1.5 text-sm font-semibold">
+          <span>{t('referralCodeOptional')}</span>
+          <input value={referral} onChange={(event) => setReferral(event.target.value)}
+            placeholder={t('referralCodePlaceholder')} className="al-field" />
+        </label>
+
+        <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3.5">
+          <div className="mb-2 text-xs font-bold">{t('mathVerification')}</div>
+          <Captcha onValid={setCaptchaOk} />
+          <p className="mt-2 text-[10px] leading-5 text-[var(--al-muted)]">{t('captchaHelp')}</p>
+        </div>
+
+        {error && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+
+        <button type="submit" disabled={busy || !captchaOk} className="al-control al-control-primary min-h-12 w-full rounded-xl text-sm disabled:cursor-not-allowed disabled:opacity-60">
+          {busy ? t('creatingAccount') : t('createFreeAccount')}
         </button>
-        <button type="button" onClick={google} className="w-full rounded-lg border border-gray-300 py-2.5 font-semibold dark:border-gray-700">
-          🔵 Google দিয়ে সাইনআপ
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="h-px flex-1 bg-[var(--al-border)]" />
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--al-muted)]">{t('orContinueWith')}</span>
+          <span className="h-px flex-1 bg-[var(--al-border)]" />
+        </div>
+
+        <button type="button" onClick={google} disabled={busy}
+          className="al-control min-h-12 w-full rounded-xl text-sm disabled:cursor-not-allowed disabled:opacity-60">
+          <span className="font-extrabold text-blue-600" aria-hidden="true">G</span>
+          {t('signUpWithGoogle')}
         </button>
-        <p className="text-center text-sm text-gray-500">
-          অ্যাকাউন্ট আছে? <a href="/login" className="text-blue-600 dark:text-blue-400">Login</a>
-        </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }
 
 export default function Signup() {
-  return <Suspense><SignupForm /></Suspense>;
+  return (
+    <Suspense fallback={<div className="mx-auto my-12 h-[560px] max-w-xl animate-pulse rounded-3xl bg-slate-200/70 dark:bg-slate-800/70" />}>
+      <SignupForm />
+    </Suspense>
+  );
 }

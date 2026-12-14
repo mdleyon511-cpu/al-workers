@@ -1,33 +1,49 @@
 'use client';
-import { useEffect, useState } from 'react';
 
-export default function Captcha({ onValid }: { onValid: (v: boolean) => void }) {
+import { useEffect, useState } from 'react';
+import { useLang } from '@/lib/i18n';
+
+export default function Captcha({ onValid }: { onValid: (value: boolean) => void }) {
   const [a, setA] = useState(0);
   const [b, setB] = useState(0);
-  const [ans, setAns] = useState('');
+  const [answer, setAnswer] = useState('');
+  const { t } = useLang();
 
   function reset() {
     setA(1 + Math.floor(Math.random() * 9));
     setB(1 + Math.floor(Math.random() * 9));
-    setAns('');
+    setAnswer('');
   }
 
-  useEffect(() => { reset(); }, []);
-  useEffect(() => { onValid(Number(ans) === a + b && ans !== ''); }, [ans, a, b]);
+  useEffect(() => {
+    reset();
+  }, []);
+
+  useEffect(() => {
+    onValid(Number(answer) === a + b && answer !== '');
+  }, [answer, a, b, onValid]);
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="rounded-lg bg-yellow-100 px-3 py-2 font-mono text-lg font-bold text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
+    <div className="flex flex-wrap items-center gap-2.5">
+      <span className="inline-flex min-h-11 items-center rounded-lg border border-blue-100 bg-blue-50 px-4 font-mono text-lg font-extrabold tracking-wider text-blue-800 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-200"
+        aria-label={t('mathVerification')}>
         {a} + {b} = ?
       </span>
+      <label className="sr-only" htmlFor="signup-captcha">{t('mathAnswer')}</label>
       <input
-        value={ans}
-        onChange={(e) => setAns(e.target.value)}
+        id="signup-captcha"
+        type="text"
         inputMode="numeric"
-        placeholder="উত্তর লিখুন"
-        className="w-32 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700"
+        autoComplete="off"
+        value={answer}
+        onChange={(event) => setAnswer(event.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
+        placeholder={t('mathAnswer')}
+        className="al-field min-h-11 w-28"
       />
-      <button type="button" onClick={reset} className="text-sm text-blue-600 dark:text-blue-400">↻</button>
+      <button type="button" onClick={reset} title={t('refreshCaptcha')} aria-label={t('refreshCaptcha')}
+        className="al-icon-button h-11 w-11 text-lg text-[var(--al-muted)]">
+        ↻
+      </button>
     </div>
   );
 }

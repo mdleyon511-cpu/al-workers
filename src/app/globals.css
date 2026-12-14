@@ -448,3 +448,117 @@ html.dark * {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Phase 02 — public landing and authentication surfaces */
+.al-home-hero {
+  border-color: var(--al-border);
+  background:
+    radial-gradient(ellipse at 84% 16%, rgba(34, 211, 238, 0.16), transparent 31%),
+    radial-gradient(ellipse at 10% 92%, rgba(37, 99, 235, 0.10), transparent 36%),
+    var(--al-surface);
+}
+
+.al-home-grid-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.28;
+  background-image: linear-gradient(rgba(100, 116, 139, 0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(100, 116, 139, 0.10) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(to bottom right, black, transparent 78%);
+}
+
+.al-home-preview {
+  border-color: var(--al-border);
+  background: var(--al-surface);
+  color: var(--al-text);
+}
+
+.al-home-cta {
+  background:
+    radial-gradient(ellipse at 88% 0%, rgba(34, 211, 238, 0.28), transparent 38%),
+    linear-gradient(112deg, #1d4ed8 0%, #1e40af 48%, #0e7490 100%);
+}
+
+.al-auth-showcase {
+  background:
+    radial-gradient(ellipse at 88% 9%, rgba(34, 211, 238, 0.24), transparent 38%),
+    radial-gradient(ellipse at 8% 90%, rgba(59, 130, 246, 0.34), transparent 42%),
+    linear-gradient(145deg, #101c35 0%, #122b55 55%, #0e4961 100%);
+}
+
+.al-auth-orbit {
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.al-auth-orbit::before,
+.al-auth-orbit::after {
+  position: absolute;
+  inset: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+  content: "";
+}
+
+.al-auth-orbit::after {
+  inset: 58px;
+}
+
+.al-auth-orbit-one {
+  top: 105px;
+  right: -155px;
+}
+
+.al-auth-orbit-two {
+  bottom: -210px;
+  left: -155px;
+  width: 410px;
+  height: 410px;
+}
+
+.al-auth-card {
+  border-color: var(--al-border);
+  background: var(--al-surface);
+  color: var(--al-text);
+}
+
+.al-enter {
+  animation: al-enter 220ms ease-out both;
+}
+
+@keyframes al-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .al-home-hero {
+    border-radius: 22px;
+  }
+
+  .al-home-preview {
+    border-radius: 14px;
+  }
+
+  .al-auth-card {
+    border-radius: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-enter {
+    animation: none;
+  }
+}

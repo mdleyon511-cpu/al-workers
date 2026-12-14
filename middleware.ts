@@ -1,7 +1,18 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED = ['/dashboard', '/find-task', '/post-task', '/my-task', '/withdraw', '/add-fund', '/profile', '/support', '/admin'];
+const PROTECTED = [
+  '/dashboard',
+  '/find-task',
+  '/post-task',
+  '/my-task',
+  '/withdraw',
+  '/add-fund',
+  '/profile',
+  '/support',
+  '/admin',
+  '/reset-password'
+];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -23,14 +34,21 @@ export async function middleware(request: NextRequest) {
       }
     }
   );
+
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && PROTECTED.some((p) => path.startsWith(p))) {
+  const isProtected = PROTECTED.some((protectedPath) =>
+    path === protectedPath || path.startsWith(protectedPath + '/')
+  );
+
+  if (!user && isProtected) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
+
   if (user && (path === '/login' || path === '/signup')) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
+
   return response;
 }
 

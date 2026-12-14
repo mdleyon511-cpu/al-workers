@@ -12,7 +12,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [blocked, setBlocked] = useState<any>(null);
   const pathname = usePathname();
 
-  const publicRoutes = ['/', '/login', '/signup', '/reset-password', '/forgot-password'];
+  const publicRoutes = ['/', '/login', '/signup', '/forgot-password'];
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/auth/');
 
   useEffect(() => {
