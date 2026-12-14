@@ -1,6 +1,6 @@
 # Phase 12 — Final QA & Release Record
 
-## Scope from the roadmap
+## Scope
 - Full TypeScript check
 - Lint and production build
 - Existing feature regression review
@@ -15,23 +15,31 @@
 ## Changes committed
 - Upgraded Next.js from 14.2.15 to 16.5.1 and React to 19.3.1.
 - Migrated the request gate from `middleware.ts` to `proxy.ts`; updated Supabase server cookies for Next.js 16.
-- Added an idempotent `supabase/migration-10-security-hardening.sql` after migration 9.
-- Restricted direct profile reads to the owner and users-permission admins; added a username-only public profile view for public marketplace joins.
-- Replaced public per-user announcement-vote reads with an aggregate summary RPC and authenticated vote RPC.
+- Added idempotent `supabase/migration-10-security-hardening.sql` after migration 9.
+- Restricted direct profile reads to the owner and `users`-permission admins; added a username-only public profile view for marketplace joins.
+- Replaced public per-user announcement-vote reads with aggregate summary and authenticated vote RPCs.
 - Replaced broad referral profile reads with an owner-scoped referral RPC.
-- Added ESLint 10, Next's direct ESLint plugin, TypeScript-aware lint config, React Hooks rules, and a production command that runs lint, TypeScript, then Next build.
-- Preserved payment methods, fees, withdrawal minimums, escrow, balance calculations and transaction-ledger semantics.
-- Fixed admin and public announcement count presentation to consume aggregate vote fields.
+- Added ESLint 10, Next.js and TypeScript-aware flat config, React Hooks rules, plus a production command that runs lint, TypeScript, then Next build.
+- Removed all three unused-code lint errors found in the prior `117 problems (3 errors, 114 warnings)` build: unused advertiser `statusFilters`, unused `SkeletonPage` import, and obsolete Admin `sendReply` handler/state.
+- Removed redundant initial `setLoading(true)` calls from Add Fund and Withdraw effects; initial state already starts as loading.
+- Added the missing `walletLoadError` key to both English and Bangla dictionaries.
+- Preserved payment methods, fees, withdrawal minimums, escrow, balance calculations, transaction-ledger behavior, `protect_profile()`, proof/support storage migrations, logo/icon and SEO files.
 
-## Verification status at this commit
-- TypeScript/build: lint → TypeScript → Next production build runs as one Vercel production gate; the latest deployment is being checked and has not yet been marked READY.
-- Lint: ESLint 10 with Next.js, TypeScript and React Hooks flat-config rules is wired into the production build. Existing explicit-any usage and legacy effect-state patterns remain warnings rather than being hidden; other lint rules remain active.
-- Automated regression test suite: repository has no configured test command or test suite.
-- Supabase migration 10 and live RLS/RPC queries: NOT RUN. The connected Supabase account did not expose a project positively identified as AL Workers; no production database was modified.
-- Wallet/admin authenticated financial flows: NOT RUN against a verified AL Workers database.
-- Real mobile/tablet device testing: NOT TESTED.
-- Browser console inspection and full broken-link crawl: NOT RUN.
-- Production database backup: NOT CREATED from this session.
+## Automated checks
+- **ESLint:** PASS on the verified Vercel production build. Existing explicit-`any` and legacy effect-state findings remain warning-level; no lint error blocked the build.
+- **TypeScript:** PASS; Vercel reports `Finished TypeScript in 7.1s`.
+- **Next.js production build:** PASS; 25/25 static pages generated.
+- **Static routes/links:** reviewed App Router page routes and hardcoded internal links in app pages and navigation components; every extracted internal path mapped to an existing route, including the dynamic support-ticket route.
+- **Translations:** reviewed literal `t('key')` calls across app pages/components against both dictionaries. Added the single missing key, `walletLoadError`, to EN and BN.
+- **Production deployment:** PASS for commit `c44cf465a2ed018b245ccf0bdfd6a37f0cecb06a`; Vercel deployment `dpl_2M1RxhYXJa2RLMQL5RTXMqYhf3yk` reached `READY`, GitHub Vercel check succeeded, and `al-workers.vercel.app` was attached as an alias. This deployment predates the final translation-only correction in this commit.
+- The production build runs `npm run lint && npm run typecheck && next build`; a clean deployment therefore verifies all three stages.
 
-## Release gate
-Do not describe the application as fully released until the AL Workers Supabase project is positively identified, a verified backup is available, migration 10 has been applied after migration 9, and RLS/RPC, authenticated wallet/admin flows, mobile/desktop checks and browser QA have passed. No SQL migration has been applied from this session.
+## Not performed / release caveats
+- The repository has no configured automated regression-test suite or test script.
+- Supabase migration 10 and live RLS/RPC queries were NOT run. The connected Supabase account did not expose a project positively identified as AL Workers; no production database was modified.
+- Authenticated Wallet/Admin financial flows were NOT run against a confirmed AL Workers database.
+- Real mobile/tablet device testing, browser-console inspection and a full external-link crawl were NOT performed.
+- No production database backup was created from this session.
+
+## Database release gate
+Before applying migration 10, identify the exact AL Workers Supabase project and take a verified backup. Apply `supabase/migration-10-security-hardening.sql` only after migration 9; then verify RLS/RPC behavior and authenticated wallet/admin flows against that database. No SQL migration has been applied from this session.
