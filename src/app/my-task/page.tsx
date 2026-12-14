@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
@@ -7,97 +9,347 @@ import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import ProofReview from '@/components/ProofReview';
 import AutoApproveBadge from '@/components/AutoApproveBadge';
 
+type SubmissionFilter = 'all' | 'on_review' | 'approved' | 'rejected';
+type MainTab = 'mine' | 'posted';
+
+function Icon({ path, className = 'h-4 w-4' }: { path: string; className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d={path} />
+    </svg>
+  );
+}
+
 export default function MyTask() {
   const [mySubs, setMySubs] = useState<any[]>([]);
   const [postedSubs, setPostedSubs] = useState<any[]>([]);
   const [postedTasks, setPostedTasks] = useState<any[]>([]);
-  const [tab, setTab] = useState<'mine' | 'posted'>('mine');
-  const [myId, setMyId] = useState('');
+  const [tab, setTab] = useState<MainTab>('mine');
+  const [statusFilter, setStatusFilter] = useState<SubmissionFilter>('all');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [zoom, setZoom] = useState('');
   const { t } = useLang();
+  const tRef = useRef(t);
+  tRef.current = t;
 
-  async function load() {
+  const load = useCallback(async (initial = false) => {
+    if (initial) setLoading(true);
+    else setRefreshing(true);
+    setError('');
+
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) {
+        setMySubs([]);
+        setPostedSubs([]);
+        setPostedTasks([]);
+        return;
+      }
+
       triggerAutoApprovals(supabase);
-      const p = await ensureProfile(supabase, user);
-      if (!p) return;
-      setMyId(p.id);
-      const { data: mine } = await supabase
-        .from('submissions')
-        .select('*, tasks(id, title, price, poster, status, proof_screenshot_instruction, proof_text_instruction, profiles!tasks_poster_fkey(username))')
-        .order('created_at', { ascending: false });
-      setMySubs(mine || []);
-      const { data: myTasks } = await supabase.from('tasks')
-        .select('id, title, price, workers, filled, status, created_at')
-        .eq('poster', p.id)
-        .order('created_at', { ascending: false });
-      const taskList = myTasks || [];
+      const profile = await ensureProfile(supabase, user);
+      if (!profile) throw new Error(tRef.current('profileLoadError'));
+
+      const [mineResult, tasksResult] = await Promise.all([
+        supabase.from('submissions')
+          .select('*, tasks(id, title, price, poster, status, created_at, proof_screenshot_instruction, proof_text_instruction, profiles!tasks_poster_fkey(username))')
+          .eq('worker', profile.id)
+          .order('created_at', { ascending: false }),
+        supabase.from('tasks')
+          .select('id, title, price, workers, filled, status, created_at')
+          .eq('poster', profile.id)
+          .order('created_at', { ascending: false })
+      ]);
+
+      if (mineResult.error) throw mineResult.error;
+      if (tasksResult.error) throw tasksResult.error;
+
+      const taskList = tasksResult.data || [];
+      setMySubs(mineResult.data || []);
       setPostedTasks(taskList);
-      const ids = taskList.map((x) => x.id);
-      if (ids.length > 0) {
-        const { data: posted } = await supabase
-          .from('submissions')
+
+      const taskIds = taskList.map((item) => item.id);
+      if (taskIds.length > 0) {
+        const { data: posted, error: postedError } = await supabase.from('submissions')
           .select('*, tasks(title, price, status), profiles!submissions_worker_fkey(username)')
-          .in('task_id', ids)
+          .in('task_id', taskIds)
           .order('created_at', { ascending: false });
+
+        if (postedError) throw postedError;
         setPostedSubs(posted || []);
       } else {
         setPostedSubs([]);
       }
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
-  }
+    } catch (loadError: any) {
+      console.error('[my-task] load failed:', loadError);
+      setError(loadError?.message || tRef.current('taskHistoryLoadError'));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    void load(true);
+  }, [load]);
+
+  const myCounts = useMemo(() => ({
+    all: mySubs.length,
+    on_review: mySubs.filter((item) => item.status === 'on_review').length,
+    approved: mySubs.filter((item) => item.status === 'approved').length,
+    rejected: mySubs.filter((item) => item.status === 'rejected').length
+  }), [mySubs]);
+
+  const visibleSubs = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return mySubs.filter((item) => {
+      const statusMatch = statusFilter === 'all' || item.status === statusFilter;
+      const searchMatch = !term ||
+        String(item.tasks?.title || '').toLowerCase().includes(term) ||
+        String(item.tasks?.profiles?.username || '').toLowerCase().includes(term);
+      return statusMatch && searchMatch;
+    });
+  }, [mySubs, statusFilter, search]);
+
+  const filters: { value: SubmissionFilter; label: string }[] = [
+    { value: 'all', label: t('allStatuses') },
+    { value: 'on_review', label: t('onReview') },
+    { value: 'approved', label: t('approved') },
+    { value: 'rejected', label: t('rejected') }
+  ];
 
   if (loading) return <SkeletonPage />;
 
-  const mine = mySubs.filter((s) => s.worker === myId);
-  const badge: any = { on_review: '⏳ ' + t('onReview'), approved: '✅ ' + t('approved'), rejected: '❌ ' + t('rejected') };
-
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">📋 {t('myTask')}</h1>
-      <div className="flex flex-wrap gap-2">
-        <button onClick={() => setTab('mine')}
-          className={'rounded-lg px-4 py-2 text-sm font-semibold transition ' + (tab === 'mine' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white' : 'border border-gray-300 dark:border-gray-700')}>
-          Completed by me ({mine.length})
-        </button>
-        <button onClick={() => setTab('posted')}
-          className={'rounded-lg px-4 py-2 text-sm font-semibold transition ' + (tab === 'posted' ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white' : 'border border-gray-300 dark:border-gray-700')}>
-          {t('postedTasks')} ({postedSubs.length})
-        </button>
-      </div>
-
-      {tab === 'posted' && <ProofReview tasks={postedTasks} subs={postedSubs} onChanged={load} />}
-
-      {tab === 'mine' && mine.length === 0 && <p className="text-gray-500">Nothing here yet.</p>}
-      {tab === 'mine' && mine.map((s) => (
-        <div key={s.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-bold">{s.tasks?.title}</h3>
-            <span className="rounded-full bg-gray-100 px-3 py-0.5 text-sm font-semibold dark:bg-gray-800">{badge[s.status]}</span>
-            {s.status === 'on_review' && <AutoApproveBadge createdAt={s.created_at} />}
-            <span className="text-sm text-gray-500">💰 {s.tasks?.price} USDT</span>
-            <span className="text-sm text-gray-500">by @{s.tasks?.profiles?.username}</span>
-          </div>
-          {s.tasks?.proof_screenshot_instruction && <p className="mt-1 text-xs text-gray-500">📸 {s.tasks.proof_screenshot_instruction}</p>}
-          {s.tasks?.proof_text_instruction && <p className="mt-1 text-xs text-gray-500">📝 {s.tasks.proof_text_instruction}</p>}
-          {s.screenshot_url && (
-            <div className="mt-2">
-              <img src={s.screenshot_url} alt="my proof"
-                className="h-24 w-24 rounded-lg border border-gray-200 object-cover dark:border-gray-700"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-            </div>
-          )}
-          {s.text_proof && <p className="mt-1 text-sm">📝 {s.text_proof}</p>}
-          {s.status === 'rejected' && s.reject_reason && <p className="mt-1 text-sm text-red-600">{t('rejectReason')}: {s.reject_reason}</p>}
-          {s.tasks?.status === 'cancelled' && s.status === 'on_review' && <p className="mt-1 text-xs text-amber-600">{t('cancelledPendingReview')}</p>}
+    <div className="al-enter space-y-6">
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="al-page-eyebrow">{t('myTaskEyebrow')}</p>
+          <h1 className="al-page-title mt-1">{t('myTask')}</h1>
+          <p className="al-page-description max-w-2xl">{t('myTaskIntro')}</p>
         </div>
-      ))}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/find-task" className="al-control al-control-primary min-h-10 rounded-xl px-4 text-xs">
+            {t('browseTasks')} <span aria-hidden="true">→</span>
+          </Link>
+          <button type="button" onClick={() => void load(false)} disabled={refreshing}
+            className="al-control min-h-10 rounded-xl px-3 text-xs disabled:opacity-50">
+            <Icon path="M20 7v5h-5M4 17v-5h5m-3.1-3.1A7 7 0 0118.4 7L20 12M4 12l1.6 5a7 7 0 0012.5-1.9" />
+            {refreshing ? t('refreshing') : t('refresh')}
+          </button>
+        </div>
+      </section>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+          <p className="font-bold">{t('taskHistoryLoadError')}</p>
+          <p className="mt-1 break-words text-xs">{error}</p>
+          <button type="button" onClick={() => void load(false)} className="mt-3 text-xs font-bold underline">{t('retry')}</button>
+        </div>
+      )}
+
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          { label: t('totalSubmissions'), value: myCounts.all, tone: 'blue', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
+          { label: t('onReview'), value: myCounts.on_review, tone: 'amber', icon: 'M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z' },
+          { label: t('approved'), value: myCounts.approved, tone: 'green', icon: 'm5 12 4 4L19 6' },
+          { label: t('rejected'), value: myCounts.rejected, tone: 'rose', icon: 'M6 6l12 12M18 6L6 18' }
+        ].map((item) => (
+          <article key={item.label} className="al-card flex items-center gap-3 p-3.5 sm:p-4">
+            <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ' + (item.tone === 'blue'
+              ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+              : item.tone === 'amber'
+                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                : item.tone === 'green'
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300')}>
+              <Icon path={item.icon} className="h-[18px] w-[18px]" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold text-[var(--al-muted)]">{item.label}</span>
+              <span className="mt-0.5 block text-xl font-extrabold tabular-nums">{item.value}</span>
+            </span>
+          </article>
+        ))}
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap gap-2 border-b border-[var(--al-border)] pb-3">
+          <button type="button" onClick={() => setTab('mine')} aria-pressed={tab === 'mine'}
+            className={'inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-xs font-extrabold transition ' + (tab === 'mine'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-[var(--al-surface)] text-[var(--al-muted)] hover:bg-[var(--al-surface-soft)]')}>
+            {t('yourSubmissions')}
+            <span className={'rounded-full px-2 py-0.5 text-[10px] ' + (tab === 'mine' ? 'bg-white/20 text-white' : 'bg-[var(--al-surface-soft)]')}>{mySubs.length}</span>
+          </button>
+          <button type="button" onClick={() => setTab('posted')} aria-pressed={tab === 'posted'}
+            className={'inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-xs font-extrabold transition ' + (tab === 'posted'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-[var(--al-surface)] text-[var(--al-muted)] hover:bg-[var(--al-surface-soft)]')}>
+            {t('advertiserWorkspace')}
+            <span className={'rounded-full px-2 py-0.5 text-[10px] ' + (tab === 'posted' ? 'bg-white/20 text-white' : 'bg-[var(--al-surface-soft)]')}>{postedTasks.length}</span>
+          </button>
+        </div>
+
+        {tab === 'mine' && (
+          <div className="space-y-4">
+            <div className="al-card space-y-3 p-3.5 sm:p-4">
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[var(--al-muted)]">
+                  <Icon path="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35" />
+                </span>
+                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('searchTaskOrAdvertiser')} aria-label={t('searchTaskOrAdvertiser')}
+                  className="al-field min-h-11 pl-10 text-sm" />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {filters.map((filter) => (
+                  <button key={filter.value} type="button" onClick={() => setStatusFilter(filter.value)} aria-pressed={statusFilter === filter.value}
+                    className={'rounded-full border px-3 py-2 text-xs font-bold transition ' + (statusFilter === filter.value
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-[var(--al-border)] bg-[var(--al-surface)] text-[var(--al-muted)] hover:border-blue-300')}>
+                    {filter.label} <span className="ml-1 opacity-75">{myCounts[filter.value]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {visibleSubs.length === 0 ? (
+              <div className="al-card px-5 py-12 text-center">
+                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                  <Icon path="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" className="h-6 w-6" />
+                </span>
+                <h2 className="mt-4 text-base font-extrabold">{mySubs.length === 0 ? t('noSubmissionsYet') : t('noMatchingSubmissions')}</h2>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--al-muted)]">{mySubs.length === 0 ? t('noSubmissionsHelp') : t('adjustSubmissionFilters')}</p>
+                {mySubs.length === 0 ? (
+                  <Link href="/find-task" className="al-control al-control-primary mt-4">{t('browseTasks')}</Link>
+                ) : (
+                  <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); }} className="al-control mt-4">{t('clearFilters')}</button>
+                )}
+              </div>
+            ) : (
+              <div className="grid items-start gap-4 xl:grid-cols-2">
+                {visibleSubs.map((sub) => (
+                  <article key={sub.id} className="al-card min-w-0 overflow-hidden">
+                    <div className="p-4 sm:p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h2 className="break-words text-sm font-extrabold leading-5">{sub.tasks?.title || t('taskSubmission')}</h2>
+                          <p className="mt-1.5 text-[11px] text-[var(--al-muted)]">{t('postedBy')} @{sub.tasks?.profiles?.username || t('advertiser')}</p>
+                        </div>
+                        <StatusBadge status={sub.status} t={t} />
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[var(--al-surface-soft)] p-3">
+                        <div>
+                          <p className="text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</p>
+                          <p className="mt-1 text-lg font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(sub.tasks?.price || 0).toFixed(2)} <span className="text-[10px]">USDT</span></p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[9px] font-bold text-[var(--al-muted)]">{t('submittedOn')}</p>
+                          <p className="mt-1 text-xs font-bold">{new Date(sub.created_at).toLocaleDateString()}</p>
+                        </div>
+                      </div>
+
+                      {sub.status === 'on_review' && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 dark:border-amber-900 dark:bg-amber-950/25">
+                          <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200">{t('autoApprovalWindow')}</span>
+                          <AutoApproveBadge createdAt={sub.created_at} />
+                        </div>
+                      )}
+
+                      <div className="mt-4 space-y-3">
+                        {(sub.tasks?.proof_screenshot_instruction || sub.tasks?.proof_text_instruction) && (
+                          <div className="rounded-xl border border-[var(--al-border)] p-3">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('taskRequirements')}</p>
+                            {sub.tasks?.proof_screenshot_instruction && (
+                              <p className="mt-2 text-xs leading-5"><strong>{t('screenshot')}:</strong> {sub.tasks.proof_screenshot_instruction}</p>
+                            )}
+                            {sub.tasks?.proof_text_instruction && (
+                              <p className="mt-2 text-xs leading-5"><strong>{t('text')}:</strong> {sub.tasks.proof_text_instruction}</p>
+                            )}
+                          </div>
+                        )}
+
+                        {sub.screenshot_url && (
+                          <div>
+                            <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('yourScreenshotProof')}</p>
+                            <button type="button" onClick={() => setZoom(sub.screenshot_url)} className="group block overflow-hidden rounded-xl border border-[var(--al-border)]">
+                              <img src={sub.screenshot_url} alt={t('screenshotProof')} className="h-36 w-full max-w-[240px] object-cover transition duration-200 group-hover:scale-[1.03]" />
+                            </button>
+                          </div>
+                        )}
+                        {sub.text_proof && (
+                          <div>
+                            <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('yourTextProof')}</p>
+                            <p className="whitespace-pre-wrap break-words rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3 text-xs leading-5">{sub.text_proof}</p>
+                          </div>
+                        )}
+                        {sub.status === 'rejected' && (
+                          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/35">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">{t('rejectionFeedback')}</p>
+                            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-rose-800 dark:text-rose-200">{sub.reject_reason || t('noRejectionReason')}</p>
+                          </div>
+                        )}
+                        {sub.tasks?.status === 'cancelled' && sub.status === 'on_review' && (
+                          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('cancelledPendingReview')}</p>
+                        )}
+                        {sub.status === 'approved' && (
+                          <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200">
+                            ✓ {t('submissionApprovedInfo')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'posted' && (
+          postedTasks.length === 0 ? (
+            <div className="al-card px-5 py-12 text-center">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                <Icon path="M12 4v16m8-8H4" className="h-6 w-6" />
+              </span>
+              <h2 className="mt-4 text-base font-extrabold">{t('noPostedTasksYet')}</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--al-muted)]">{t('noPostedTasksHelp')}</p>
+              <Link href="/post-task" className="al-control al-control-primary mt-4">{t('postTask')}</Link>
+            </div>
+          ) : (
+            <ProofReview tasks={postedTasks} subs={postedSubs} onChanged={() => load(false)} />
+          )
+        )}
+      </section>
+
+      {zoom && (
+        <div role="dialog" aria-modal="true" aria-label={t('proofImagePreview')} className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <button type="button" aria-label={t('close')} onClick={() => setZoom('')} className="absolute inset-0 cursor-zoom-out bg-slate-950/85" />
+          <div className="relative z-10 max-h-full max-w-5xl rounded-2xl border border-white/15 bg-slate-900 p-3 shadow-2xl">
+            <button type="button" onClick={() => setZoom('')} className="mb-2 ml-auto flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-lg text-white hover:bg-white/20" aria-label={t('close')}>×</button>
+            <img src={zoom} alt={t('proofImagePreview')} className="max-h-[78vh] max-w-full rounded-lg object-contain" />
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function StatusBadge({ status, t }: { status: string; t: (key: string) => string }) {
+  const classes = status === 'on_review'
+    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+    : status === 'approved'
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+      : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300';
+  return (
+    <span className={'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ' + classes}>
+      {t(status === 'on_review' ? 'onReview' : status)}
+    </span>
   );
 }
