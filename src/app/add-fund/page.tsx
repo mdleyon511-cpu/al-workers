@@ -1,137 +1,200 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ADMIN_WALLET } from '@/lib/constants';
 import { DEFAULT_PAYMENT_CONFIG, loadPaymentConfig, type PaymentConfig, type PaymentMethod } from '@/lib/payments';
+import { ensureProfile } from '@/lib/profile';
+import WalletActivity from '@/components/WalletActivity';
+
+type Filter = 'all' | 'pending' | 'verified' | 'rejected';
 
 export default function AddFund() {
-  const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [sender, setSender] = useState('');
   const [txHash, setTxHash] = useState('');
-  const [msg, setMsg] = useState('');
-  const [list, setList] = useState<any[]>([]);
+  const [message, setMessage] = useState('');
+  const [success, setSuccess] = useState(false);
+  const [requests, setRequests] = useState<any[]>([]);
+  const [balance, setBalance] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('usdt_bep20');
-  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>('usdt_bep20');
+  const [config, setConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [copied, setCopied] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
   const { t } = useLang();
+  const tRef = useRef(t);
+  tRef.current = t;
 
-  async function load() {
+  const load = useCallback(async (initial = false) => {
+    if (initial) setLoading(true);
     try {
       const supabase = createClient();
-      const [{ data }, config] = await Promise.all([
-        supabase.from('add_fund_requests').select('*').order('created_at', { ascending: false }),
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) { setRequests([]); setBalance(0); return; }
+      const [profile, history, paymentConfig] = await Promise.all([
+        ensureProfile(supabase, user),
+        supabase.from('add_fund_requests').select('*').eq('user', user.id).order('created_at', { ascending: false }).limit(50),
         loadPaymentConfig(supabase)
       ]);
-      setList(data || []);
-      setPaymentConfig(config);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+      if (!profile) throw new Error(tRef.current('profileLoadError'));
+      if (history.error) throw history.error;
+      setBalance(Number(profile.balance || 0));
+      setRequests(history.data || []);
+      setConfig(paymentConfig);
+    } catch (error: any) {
+      console.error('[add-fund] load failed:', error);
+      setSuccess(false);
+      setMessage(error?.message || tRef.current('walletLoadError'));
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(true); }, [load]);
+
+  const visibleRequests = useMemo(() => requests.filter((item) => filter === 'all' || item.status === filter), [requests, filter]);
+  const estimatedBdt = Math.max(0, Number(amount) || 0) * config.usdtBdtRate;
+
+  async function copyValue(value: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+      window.setTimeout(() => setCopied(''), 1800);
+    } catch { setSuccess(false); setMessage(t('copyFailed')); }
   }
 
-  useEffect(() => { load(); }, []);
-
-  async function send(e: any) {
-    e.preventDefault();
-    setMsg('');
-    if (!txHash.trim()) { setMsg('❌ ' + t('trxId')); return; }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setMessage(''); setBusy(true);
     try {
+      const value = Number(amount);
+      if (!Number.isFinite(value) || value <= 0) throw new Error(t('enterValidAmount'));
+      if (!txHash.trim()) throw new Error(t('trxId'));
+      if (method !== 'usdt_bep20' && !sender.trim()) throw new Error(t('senderPhone'));
+
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setMsg('❌ Please log in first.'); return; }
-      if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-        setMsg('❌ ' + t('amount'));
-        return;
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error(t('loginRequiredToSubmit'));
+
+      if (method === 'usdt_bep20') {
+        const { error } = await supabase.from('add_fund_requests').insert({
+          user: user.id, amount: value, sender_address: sender.trim(), tx_hash: txHash.trim(), payment_method: 'usdt_bep20'
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc('create_mobile_add_fund_request', {
+          p_amount: value, p_payment_method: method, p_sender_phone: sender.trim(), p_tx_hash: txHash.trim()
+        });
+        if (error) throw error;
       }
 
-      if (paymentMethod === 'usdt_bep20') {
-        const { error } = await supabase.from('add_fund_requests').insert({
-          user: user.id,
-          amount: Number(amount),
-          sender_address: sender,
-          tx_hash: txHash,
-          payment_method: 'usdt_bep20'
-        });
-        if (error) { setMsg('❌ ' + error.message); return; }
-      } else {
-        if (!sender.trim()) { setMsg('❌ ' + t('senderPhone')); return; }
-        const { error } = await supabase.rpc('create_mobile_add_fund_request', {
-          p_amount: Number(amount),
-          p_payment_method: paymentMethod,
-          p_sender_phone: sender.trim(),
-          p_tx_hash: txHash.trim()
-        });
-        if (error) { setMsg('❌ ' + error.message); return; }
-      }
-      setMsg('✅ ' + t('requestSubmitted'));
-      setOpen(false); setAmount(''); setSender(''); setTxHash(''); setPaymentMethod('usdt_bep20');
-      load();
-    } catch (e: any) { setMsg('❌ ' + (e?.message || 'Error')); }
+      setSuccess(true); setMessage(t('requestSubmitted'));
+      setAmount(''); setSender(''); setTxHash(''); setMethod('usdt_bep20'); setFilter('all');
+      setRefreshKey((key) => key + 1);
+      await load(false);
+    } catch (error: any) {
+      console.error('[add-fund] submit failed:', error);
+      setSuccess(false); setMessage(error?.message || t('requestFailed'));
+    } finally { setBusy(false); }
   }
 
   if (loading) return <SkeletonPage />;
-  const badge: any = { pending: '⏳ ' + t('pending'), verified: '✅ Verified', rejected: '❌ ' + t('rejected') };
+  const filters: { value: Filter; label: string }[] = [
+    { value: 'all', label: t('allRequests') }, { value: 'pending', label: t('pending') },
+    { value: 'verified', label: t('verified') }, { value: 'rejected', label: t('rejected') }
+  ];
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">➕ {t('addFund')}</h1>
-        <button onClick={() => setOpen(true)} className="rounded-lg bg-gradient-to-r from-cyan-600 to-teal-500 px-4 py-2 font-semibold text-white shadow">+ {t('addFund')}</button>
-      </div>
+    <div className="al-enter space-y-6">
+      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div><p className="al-page-eyebrow">{t('walletCenter')}</p><h1 className="al-page-title mt-1">{t('addFund')}</h1><p className="al-page-description max-w-2xl">{t('addFundIntro')}</p></div>
+        <Link href="/withdraw" className="al-control min-h-10 rounded-xl px-4 text-xs">{t('goToWithdraw')} →</Link>
+      </section>
 
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setOpen(false)}>
-          <form onClick={(e) => e.stopPropagation()} onSubmit={send} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900">
-            <h2 className="text-lg font-bold">💰 {t('addFund')}</h2>
-            <label className="block space-y-1 text-sm font-medium">
-              <span>{t('paymentMethod')}</span>
-              <select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value as PaymentMethod); setSender(''); }}
-                className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700">
-                <option value="usdt_bep20">{t('usdtBep20')}</option>
-                {paymentConfig.bkashEnabled && paymentConfig.bkashNumber && <option value="bkash">{t('bkash')}</option>}
-                {paymentConfig.nagadEnabled && paymentConfig.nagadNumber && <option value="nagad">{t('nagad')}</option>}
-              </select>
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#143b7d] via-blue-700 to-cyan-700 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border border-white/10" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-100/80">{t('availableWalletBalance')}</p><p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{'$' + balance.toFixed(2)} <span className="text-base text-blue-100">USDT</span></p><p className="mt-2 text-xs text-blue-100/80">{t('fundsAddedAfterVerification')}</p></div>
+          <div className="flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2">{requests.filter((item) => item.status === 'pending').length} {t('pendingRequests')}</span><span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2">{requests.filter((item) => item.status === 'verified').length} {t('verifiedRequests')}</span></div>
+        </div>
+      </section>
+
+      {message && <div role="status" className={'rounded-xl border p-3 text-sm font-semibold ' + (success ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200')}>{message}</div>}
+
+      <section className="grid items-start gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+        <form onSubmit={submit} className="al-card space-y-5 p-4 sm:p-6">
+          <div><p className="al-page-eyebrow">{t('depositDetails')}</p><h2 className="mt-1 text-lg font-extrabold">{t('createFundRequest')}</h2><p className="mt-1 text-xs text-[var(--al-muted)]">{t('fundRequestDescription')}</p></div>
+          <label className="block space-y-1.5 text-xs font-bold"><span>{t('paymentMethod')}</span>
+            <select value={method} onChange={(event) => { setMethod(event.target.value as PaymentMethod); setSender(''); setMessage(''); }} className="al-field min-h-11 text-sm">
+              <option value="usdt_bep20">{t('usdtBep20')}</option>
+              {config.bkashEnabled && config.bkashNumber && <option value="bkash">{t('bkash')}</option>}
+              {config.nagadEnabled && config.nagadNumber && <option value="nagad">{t('nagad')}</option>}
+            </select>
+          </label>
+          {method === 'usdt_bep20' ? (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300">{t('sendUsdtToAddress')}</p><span className="rounded-full bg-white/70 px-2.5 py-1 text-[9px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-200">BEP-20</span></div>
+              <p className="mt-2 break-all font-mono text-xs font-bold leading-6 text-[var(--al-text)]">{ADMIN_WALLET}</p>
+              <button type="button" onClick={() => void copyValue(ADMIN_WALLET, 'wallet')} className="mt-3 al-control min-h-9 rounded-lg px-3 text-xs">{copied === 'wallet' ? t('copied') : t('copyAddress')}</button>
+              <p className="mt-3 text-[10px] leading-5 text-blue-800 dark:text-blue-200">{t('networkWarning')}</p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4 dark:border-pink-900 dark:bg-pink-950/25">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-pink-700 dark:text-pink-300">{t('sendToAdminNumber')}</p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="font-mono text-lg font-extrabold">{method === 'bkash' ? config.bkashNumber : config.nagadNumber}</p><button type="button" onClick={() => void copyValue(method === 'bkash' ? config.bkashNumber : config.nagadNumber, 'mobile')} className="al-control min-h-8 rounded-lg px-2.5 text-[10px]">{copied === 'mobile' ? t('copied') : t('copyNumber')}</button></div>
+              <p className="mt-3 text-xs text-[var(--al-muted)]">{t('exchangeRate')}: <strong className="text-[var(--al-text)]">1 USDT = ৳{config.usdtBdtRate.toFixed(2)}</strong></p>
+              <p className="mt-1 text-xs text-[var(--al-muted)]">{t('estimatedBdt')}: <strong className="text-[var(--al-text)]">৳{estimatedBdt.toFixed(2)}</strong></p>
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1.5 text-xs font-bold"><span>{t('amount')}</span><div className="relative">
+              <input required type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} className="al-field min-h-12 pr-16 text-lg font-extrabold tabular-nums" />
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[var(--al-muted)]">USDT</span>
+            </div></label>
+            <label className="block space-y-1.5 text-xs font-bold"><span>{method === 'usdt_bep20' ? t('senderWalletAddressOptional') : t('senderPhone')}</span>
+              <input required={method !== 'usdt_bep20'} value={sender} onChange={(event) => setSender(event.target.value)} placeholder={method === 'usdt_bep20' ? t('senderAddressOptional') : t('senderPhonePlaceholder')} className="al-field min-h-12 text-sm" />
             </label>
-            {paymentMethod === 'usdt_bep20' ? (
-              <div className="rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
-                <p className="text-xs text-gray-500">{t('walletNote')}</p>
-                <p className="break-all font-mono text-sm font-bold">{ADMIN_WALLET}</p>
-              </div>
-            ) : (
-              <div className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-gray-800">
-                <p className="text-xs text-gray-500">{t('sendToAdminNumber')}</p>
-                <p className="font-mono text-base font-bold">{paymentMethod === 'bkash' ? paymentConfig.bkashNumber : paymentConfig.nagadNumber}</p>
-                <p className="mt-2 text-gray-600 dark:text-gray-300">{t('bdtEquivalent')}: <b>৳{(Math.max(0, Number(amount) || 0) * paymentConfig.usdtBdtRate).toFixed(2)}</b></p>
-                <p className="text-xs text-gray-500">1 USDT = ৳{paymentConfig.usdtBdtRate.toFixed(2)}</p>
-              </div>
-            )}
-            <input required type="number" min="0.01" step="0.01" placeholder={t('amount')} value={amount} onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-            <input required={paymentMethod !== 'usdt_bep20'} placeholder={paymentMethod === 'usdt_bep20' ? t('senderAddress') : t('senderPhone')} value={sender} onChange={(e) => setSender(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 font-mono text-sm dark:border-gray-700" />
-            <input required placeholder={t('trxId')} value={txHash} onChange={(e) => setTxHash(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 font-mono text-sm dark:border-gray-700" />
-            {msg && <p className="text-sm font-semibold">{msg}</p>}
-            <button className="w-full rounded-lg bg-gradient-to-r from-cyan-600 to-teal-500 py-2.5 font-bold text-white">{t('sendRequest')}</button>
-          </form>
-        </div>
-      )}
-
-      <h2 className="font-bold">{t('history')}</h2>
-      {list.map((f) => (
-        <div key={f.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <b>{f.amount} USDT</b>
-            <span className="rounded-full bg-gray-100 px-3 py-0.5 font-semibold dark:bg-gray-800">{badge[f.status]}</span>
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{f.payment_method === 'bkash' ? t('bkash') : f.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</span>
-            {Number(f.bdt_amount) > 0 && <span className="text-xs text-gray-500">৳{Number(f.bdt_amount).toFixed(2)}</span>}
-            {f.sender_phone && <span className="font-mono text-xs text-gray-500">{f.sender_phone}</span>}
-            <span className="break-all font-mono text-xs text-gray-500">{f.tx_hash}</span>
           </div>
-        </div>
-      ))}
+          <label className="block space-y-1.5 text-xs font-bold"><span>{t('trxId')}</span>
+            <input required value={txHash} onChange={(event) => setTxHash(event.target.value)} placeholder={t('enterTransactionId')} className="al-field min-h-12 font-mono text-xs" />
+            <span className="block text-[10px] font-normal leading-5 text-[var(--al-muted)]">{t('transactionIdHelp')}</span>
+          </label>
+          <button type="submit" disabled={busy || !amount || Number(amount) <= 0 || !txHash.trim() || (method !== 'usdt_bep20' && !sender.trim())} className="al-control al-control-primary min-h-12 w-full rounded-xl text-sm disabled:cursor-not-allowed disabled:opacity-50">{busy ? t('submittingRequest') : t('submitFundRequest')} →</button>
+        </form>
+
+        <aside className="space-y-4">
+          <div className="al-card p-4 sm:p-5"><div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">✓</span><h3 className="text-sm font-extrabold">{t('howDepositWorks')}</h3></div>
+            <ol className="mt-4 space-y-3">{[t('depositStepOne'), t('depositStepTwo'), t('depositStepThree')].map((step, index) => <li key={index} className="flex gap-3 text-xs leading-5 text-[var(--al-muted)]"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--al-surface-soft)] text-[10px] font-extrabold text-[var(--al-text)]">{index + 1}</span><span className="pt-0.5">{step}</span></li>)}</ol>
+          </div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-900 dark:bg-amber-950/30"><p className="text-xs font-extrabold text-amber-900 dark:text-amber-200">{t('depositSafetyTitle')}</p><p className="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-300">{t('depositSafetyDescription')}</p></div>
+          <div className="al-card p-4"><p className="text-xs font-extrabold">{t('needHelpWithPayment')}</p><p className="mt-1 text-xs leading-5 text-[var(--al-muted)]">{t('paymentSupportDescription')}</p><Link href="/support" className="mt-3 inline-flex text-xs font-bold text-blue-600 hover:underline dark:text-blue-400">{t('contactSupport')} →</Link></div>
+        </aside>
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="al-page-eyebrow">{t('depositHistoryEyebrow')}</p><h2 className="mt-1 text-lg font-extrabold">{t('depositRequests')}</h2></div><span className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface)] px-3 py-2 text-xs font-bold text-[var(--al-muted)]">{visibleRequests.length} {t('requests')}</span></div>
+        <div className="al-card flex flex-wrap gap-2 p-3">{filters.map((option) => <button key={option.value} type="button" onClick={() => setFilter(option.value)} aria-pressed={filter === option.value} className={'rounded-full px-3 py-2 text-xs font-bold ' + (filter === option.value ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)]')}>{option.label} <span className="ml-1 opacity-70">{option.value === 'all' ? requests.length : requests.filter((item) => item.status === option.value).length}</span></button>)}</div>
+        {visibleRequests.length === 0 ? <div className="al-card px-5 py-10 text-center"><h3 className="text-sm font-extrabold">{requests.length === 0 ? t('noDepositRequests') : t('noRequestsForFilter')}</h3><p className="mt-1 text-xs text-[var(--al-muted)]">{t('depositHistoryEmptyHelp')}</p></div>
+        : <div className="grid gap-3 lg:grid-cols-2">{visibleRequests.map((item) => <article key={item.id} className="al-card min-w-0 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold text-[var(--al-muted)]">{t('depositAmount')}</p><p className="mt-1 text-xl font-extrabold tabular-nums">{'$' + Number(item.amount).toFixed(2)} <span className="text-xs text-[var(--al-muted)]">USDT</span></p>{Number(item.bdt_amount) > 0 && <p className="mt-1 text-[10px] text-[var(--al-muted)]">{'৳' + Number(item.bdt_amount).toFixed(2)} BDT</p>}</div><RequestStatus status={item.status} t={t} /></div>
+          <div className="mt-4 grid gap-2 border-t border-[var(--al-border)] pt-3 text-xs sm:grid-cols-2">
+            <div><span className="text-[10px] text-[var(--al-muted)]">{t('paymentMethod')}</span><p className="mt-0.5 font-bold">{item.payment_method === 'bkash' ? t('bkash') : item.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</p></div>
+            <div><span className="text-[10px] text-[var(--al-muted)]">{t('requestDate')}</span><p className="mt-0.5 font-semibold">{new Date(item.created_at).toLocaleString()}</p></div>
+            <div className="min-w-0 sm:col-span-2"><span className="text-[10px] text-[var(--al-muted)]">{t('trxId')}</span><p className="mt-0.5 break-all font-mono text-[10px]">{item.tx_hash}</p></div>
+            {(item.sender_phone || item.sender_address) && <div className="min-w-0 sm:col-span-2"><span className="text-[10px] text-[var(--al-muted)]">{t('senderDetails')}</span><p className="mt-0.5 break-all font-mono text-[10px]">{item.sender_phone || item.sender_address}</p></div>}
+          </div>
+        </article>)}</div>}
+      </section>
+      <WalletActivity refreshKey={refreshKey} />
     </div>
   );
+}
+
+function RequestStatus({ status, t }: { status: string; t: (key: string) => string }) {
+  const style = status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : status === 'rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300';
+  return <span className={'rounded-full px-2.5 py-1 text-[10px] font-extrabold ' + style}>{t(status === 'verified' ? 'verified' : status === 'rejected' ? 'rejected' : 'pending')}</span>;
 }

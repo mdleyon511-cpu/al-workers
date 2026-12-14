@@ -346,7 +346,7 @@ export default function Dashboard() {
               <p className="al-page-eyebrow">{t('accountActivity')}</p>
               <h2 className="mt-1 text-base font-extrabold">{t('recentActivity')}</h2>
             </div>
-            <Link href="/withdraw" className="text-xs font-bold text-blue-600 dark:text-blue-400">{t('wallet')} →</Link>
+            <Link href="/wallet" className="text-xs font-bold text-blue-600 dark:text-blue-400">{t('wallet')} →</Link>
           </div>
           {recent.length === 0 ? (
             <p className="mt-5 rounded-xl bg-[var(--al-surface-soft)] p-4 text-sm text-[var(--al-muted)]">{t('noRecentActivity')}</p>
