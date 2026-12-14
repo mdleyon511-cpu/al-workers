@@ -1,6 +1,6 @@
 # Phase 12 — Final QA & Release Record
 
-## Scope
+## Scope from the roadmap
 - Full TypeScript check
 - Lint and production build
 - Existing feature regression review
@@ -8,27 +8,30 @@
 - Wallet and transaction flow review
 - Admin permission review
 - Mobile and desktop review
-- Broken-link and console review
-- Production deployment verification
-- Release documentation
+- Broken links and browser console review
+- Vercel production deployment verification
+- Final documentation and backup
 
-## Changes prepared
-- Upgraded the framework/runtime dependencies to the supported Next.js 16 / React 19 line.
-- Migrated the request gate to the Next.js `proxy.ts` convention and made the Supabase server cookie client await `cookies()`.
-- Added `migration-10-security-hardening.sql`: private profiles, username-only public projection, aggregate-only vote API, and owner-scoped referral RPC.
-- Updated client reads to use the narrow projection/RPC interfaces.
-- Preserved payment methods, fees, withdrawal minimums, balance calculations and ledger semantics.
+## Changes committed
+- Upgraded Next.js from 14.2.15 to 16.5.1 and React to 19.3.1.
+- Migrated the request gate from `middleware.ts` to `proxy.ts`; updated Supabase server cookies for Next.js 16.
+- Added an idempotent `supabase/migration-10-security-hardening.sql` after migration 9.
+- Restricted direct profile reads to the owner and users-permission admins; added a username-only public profile view for public marketplace joins.
+- Replaced public per-user announcement-vote reads with an aggregate summary RPC and authenticated vote RPC.
+- Replaced broad referral profile reads with an owner-scoped referral RPC.
+- Added ESLint 10, Next's direct ESLint plugin, TypeScript-aware lint config, React Hooks rules, and a production command that runs lint, TypeScript, then Next build.
+- Preserved payment methods, fees, withdrawal minimums, escrow, balance calculations and transaction-ledger semantics.
+- Fixed admin and public announcement count presentation to consume aggregate vote fields.
 
-## Verification status
-- GitHub/Vercel production build: pending after this commit.
-- TypeScript: validated by the Next.js production build when it completes; standalone script added.
-- Lint: not currently configured in the repository.
-- Automated test suite: not present in the repository.
-- Supabase live migration and RLS/RPC test queries: NOT RUN. The connected Supabase account did not expose a project identified as AL Workers, so no database was modified.
-- Wallet/admin authenticated transaction tests: NOT RUN.
-- Real mobile/tablet devices: NOT TESTED.
-- Browser console and full broken-link crawl: NOT RUN.
-- Backup: no production database backup was made from this session.
+## Verification status at this commit
+- TypeScript/build: latest Vercel deployment is being checked; see the GitHub commit and Vercel status for the final result.
+- Lint: wired into the production build; the initial rollout exposed legacy lint violations and the config is being refined.
+- Automated regression test suite: repository has no configured test command or test suite.
+- Supabase migration 10 and live RLS/RPC queries: NOT RUN. The connected Supabase account did not expose a project positively identified as AL Workers; no production database was modified.
+- Wallet/admin authenticated financial flows: NOT RUN against a verified AL Workers database.
+- Real mobile/tablet device testing: NOT TESTED.
+- Browser console inspection and full broken-link crawl: NOT RUN.
+- Production database backup: NOT CREATED from this session.
 
 ## Release gate
-Do not declare the final release fully verified until the AL Workers Supabase project is positively identified, a verified database backup is available, migration 10 has been applied, and RLS/RPC plus authenticated wallet/admin flows have passed against that database.
+Do not describe the application as fully released until the AL Workers Supabase project is positively identified, a verified backup is available, migration 10 has been applied after migration 9, and RLS/RPC, authenticated wallet/admin flows, mobile/desktop checks and browser QA have passed. No SQL migration has been applied from this session.

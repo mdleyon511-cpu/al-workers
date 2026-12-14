@@ -123,14 +123,14 @@ export default function Announcements() {
                     <div className="flex gap-2">
                       <button type="button" disabled={!myId || voting === announcement.id} onClick={() => vote(announcement.id, 1)}
                         aria-pressed={mine?.my_vote === 1}
-                        className={'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' + (mine?.vote === 1
+                        className={'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' + (mine?.my_vote === 1
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
                           : 'border-slate-200 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-emerald-950/30')}>
                         <span aria-hidden="true">↑</span> {ups}
                       </button>
                       <button type="button" disabled={!myId || voting === announcement.id} onClick={() => vote(announcement.id, -1)}
                         aria-pressed={mine?.my_vote === -1}
-                        className={'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' + (mine?.vote === -1
+                        className={'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ' + (mine?.my_vote === -1
                           ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300'
                           : 'border-slate-200 text-slate-600 hover:border-rose-300 hover:bg-rose-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-rose-950/30')}>
                         <span aria-hidden="true">↓</span> {downs}

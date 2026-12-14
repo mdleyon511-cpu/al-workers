@@ -582,8 +582,9 @@ export default function Admin() {
           </div>
           <div className="space-y-3">
             {announcements.map((a) => {
-              const ups = votes.filter((v) => v.announcement_id === a.id && v.vote === 1).length;
-              const downs = votes.filter((v) => v.announcement_id === a.id && v.vote === -1).length;
+              const voteSummary = votes.find((v) => v.announcement_id === a.id);
+              const ups = Number(voteSummary?.upvotes || 0);
+              const downs = Number(voteSummary?.downvotes || 0);
               return (
                 <div key={a.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                   <p className="whitespace-pre-wrap text-sm leading-6">{a.message}</p>
