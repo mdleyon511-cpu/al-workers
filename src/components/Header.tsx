@@ -115,30 +115,7 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
               </Link>
               {balance !== null && (
                 <span className="rounded-full bg-green-100 px-3 py-1.5 text-sm font-bold text-green-700 dark:bg-green-900 dark:text-green-300">
-                  {'
-                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold dark:border-gray-700">
-                {lang === 'en' ? 'বাংলা' : 'EN'}
-              </button>
-              <ThemeToggle />
-              <button onClick={logout} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm dark:border-gray-700">{t('logout')}</button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
-                className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold dark:border-gray-700">
-                {lang === 'en' ? 'বাংলা' : 'EN'}
-              </button>
-              <ThemeToggle />
-              <Link href="/login" className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm dark:border-gray-700">{t('login')}</Link>
-              <Link href="/signup" className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white">{t('signup')}</Link>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
-  );
-}
- + balance.toFixed(2) + ' USDT'}
+                  {'$' + balance.toFixed(2) + ' USDT'}
                 </span>
               )}
               <div className="relative">
@@ -162,7 +139,10 @@ export default function Header({ onMenu }: { onMenu: () => void }) {
                       {notifications.map((item) => (
                         <button key={item.id} type="button" onClick={() => openNotification(item)}
                           className={'block w-full border-b border-gray-100 px-3 py-3 text-left transition hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800 ' + (!item.is_read ? 'bg-blue-50/70 dark:bg-blue-950/30' : '')}>
-                          <span className="flex items-center gap-2 text-sm font-semibold">{!item.is_read && <span className="h-2 w-2 rounded-full bg-blue-600" />}{item.title || t('notifications')}</span>
+                          <span className="flex items-center gap-2 text-sm font-semibold">
+                            {!item.is_read && <span className="h-2 w-2 rounded-full bg-blue-600" />}
+                            {item.title || t('notifications')}
+                          </span>
                           <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">{item.message}</span>
                           <span className="mt-1 block text-[10px] text-gray-400">{new Date(item.created_at).toLocaleString()}</span>
                         </button>

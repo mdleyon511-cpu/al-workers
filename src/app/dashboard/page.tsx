@@ -138,7 +138,7 @@ export default function Dashboard() {
           { l: t('totalEarned'), v: '$' + stats.earned.toFixed(2) },
           { l: t('approved'), v: stats.approved },
           { l: t('onReview'), v: stats.review },
-          { l: t('totalWithdrawn'), v: '        ].map((s) => (
+          { l: t('totalWithdrawn'), v: '
           <div key={s.l} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
             <p className="text-sm text-gray-500">{s.l}</p>
             <p className="text-2xl font-bold">{s.v}</p>
