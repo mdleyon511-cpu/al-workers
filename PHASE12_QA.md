@@ -24,8 +24,8 @@
 - Fixed admin and public announcement count presentation to consume aggregate vote fields.
 
 ## Verification status at this commit
-- TypeScript/build: latest Vercel deployment is being checked; see the GitHub commit and Vercel status for the final result.
-- Lint: wired into the production build; the initial rollout exposed legacy lint violations and the config is being refined.
+- TypeScript/build: lint → TypeScript → Next production build runs as one Vercel production gate; the latest deployment is being checked and has not yet been marked READY.
+- Lint: ESLint 10 with Next.js, TypeScript and React Hooks flat-config rules is wired into the production build. Existing explicit-any usage and legacy effect-state patterns remain warnings rather than being hidden; other lint rules remain active.
 - Automated regression test suite: repository has no configured test command or test suite.
 - Supabase migration 10 and live RLS/RPC queries: NOT RUN. The connected Supabase account did not expose a project positively identified as AL Workers; no production database was modified.
 - Wallet/admin authenticated financial flows: NOT RUN against a verified AL Workers database.

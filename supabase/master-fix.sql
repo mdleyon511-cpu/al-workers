@@ -1495,7 +1495,7 @@ ON public.profiles FOR UPDATE TO authenticated
 USING ((SELECT auth.uid()) = id OR public.can('users'))
 WITH CHECK ((SELECT auth.uid()) = id OR public.can('users'));
 
-REVOKE ALL ON TABLE public.profiles FROM anon;
+REVOKE ALL ON TABLE public.profiles FROM PUBLIC, anon;
 GRANT SELECT ON TABLE public.profiles TO authenticated;
 
 -- Public-facing surfaces need only a stable profile id and username.
