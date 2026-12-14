@@ -102,7 +102,7 @@ export default function WalletPage() {
         <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-2 -top-8 h-44 w-44 rounded-full border border-white/10" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-100/80">{t('availableWalletBalance')}</p><p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{'$' + stats.balance.toFixed(2)} <span className="text-base text-blue-100">USDT</span></p><p className="mt-2 text-xs text-blue-100/80">{t('walletOverviewBalanceNote')}</p></div>
+          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-100/80">{t('availableWalletBalance')}</p><p className="al-wallet-balance-value mt-2 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{'$' + stats.balance.toFixed(2)} <span className="text-base text-blue-100">USDT</span></p><p className="mt-2 text-xs text-blue-100/80">{t('walletOverviewBalanceNote')}</p></div>
           <span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold">{t('walletOverviewUpdated')}</span>
         </div>
       </section>

@@ -109,7 +109,7 @@ export default function Withdraw() {
       <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#123d70] via-emerald-700 to-teal-600 p-5 text-white shadow-lg sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border border-white/10" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-100/80">{t('availableWalletBalance')}</p><p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{'$' + balance.toFixed(2)} <span className="text-base text-emerald-100">USDT</span></p><p className="mt-2 text-xs text-emerald-100/80">{t('withdrawMinimumNote')} {'$' + MIN_WITHDRAW.toFixed(2)} USDT</p></div>
+          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-100/80">{t('availableWalletBalance')}</p><p className="al-wallet-balance-value mt-2 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{'$' + balance.toFixed(2)} <span className="text-base text-emerald-100">USDT</span></p><p className="mt-2 text-xs text-emerald-100/80">{t('withdrawMinimumNote')} {'$' + MIN_WITHDRAW.toFixed(2)} USDT</p></div>
           <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-3"><p className="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">{t('minimumWithdraw')}</p><p className="mt-1 text-lg font-extrabold">{'$' + MIN_WITHDRAW.toFixed(2)} USDT</p></div>
         </div>
       </section>

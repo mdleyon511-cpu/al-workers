@@ -764,3 +764,70 @@ html.dark * {
     transform: none !important;
   }
 }
+
+
+/* Phase 11 — responsive, touch-first and low-overhead layout */
+.al-main-content,
+.al-main-content > *,
+.al-main-content section,
+.al-main-content .al-card { min-width: 0; }
+
+.al-app-sidebar {
+  will-change: auto;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.al-wallet-balance-value {
+  overflow-wrap: anywhere;
+  font-size: clamp(1.65rem, 7vw, 2.25rem);
+}
+
+.al-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.al-table-scroll > table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.al-table-scroll th, .al-table-scroll td { overflow-wrap: anywhere; }
+.al-mobile-navigation-open { overscroll-behavior: none; }
+
+@media (max-width: 1023px) {
+  .al-app-sidebar { width: min(310px, calc(100vw - 44px)); box-shadow: 18px 0 48px rgba(15, 23, 42, 0.16); }
+  .al-topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--al-surface); }
+}
+
+@media (max-width: 640px) {
+  .al-sidebar-link, .al-sidebar-action { min-height: 46px; }
+  .al-topbar-inner { min-width: 0; gap: 8px; padding-inline: 12px; }
+  .al-topbar-actions { flex: 0 1 auto; gap: 5px; }
+  .al-topbar-brand { gap: 0; }
+  .al-topbar-brand span, .al-topbar-brand-mobile { display: none; }
+  .al-control { min-height: 44px; padding-inline: 10px; font-size: 12px; }
+  .al-icon-button { width: 44px; height: 44px; }
+  .al-balance-pill { min-height: 44px; gap: 5px; padding-inline: 9px; font-size: 11px; }
+  .al-balance-unit { display: none; }
+  .al-theme-toggle, .al-header-logout { width: 44px; flex: 0 0 44px; justify-content: center; padding-inline: 0; }
+  .al-theme-toggle-label, .al-header-logout-label { display: none; }
+  .al-main-content { width: 100%; min-height: calc(100vh - 132px); padding: 20px 14px 34px; }
+  .al-main-content button:not(.al-icon-button):not(.al-control) { min-height: 44px; touch-action: manipulation; }
+  .al-main-content input:not([type="checkbox"]):not([type="radio"]),
+  .al-main-content select, .al-main-content textarea { min-height: 44px; font-size: 16px; }
+  .al-main-content input[type="checkbox"], .al-main-content input[type="radio"] { width: 20px; height: 20px; flex: 0 0 auto; }
+  .al-main-content .overflow-x-auto { max-width: 100%; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .al-main-content .font-mono { overflow-wrap: anywhere; }
+  .al-wallet-balance-value { font-size: clamp(1.55rem, 7.6vw, 2rem); }
+  .al-site-footer { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 380px) {
+  .al-topbar-inner { gap: 5px; padding-inline: 10px; }
+  .al-topbar-actions { gap: 4px; }
+  .al-balance-pill { display: none; }
+  .al-main-content { padding-inline: 11px; }
+}

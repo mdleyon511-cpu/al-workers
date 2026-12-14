@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import { createClient } from '@/lib/supabase/client';
-import { useEffect } from 'react';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -49,6 +48,53 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     setOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousOverscroll = document.body.style.overscrollBehavior;
+    const sidebar = document.querySelector<HTMLElement>('.al-app-sidebar');
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    document.body.classList.add('al-mobile-navigation-open');
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !sidebar) return;
+      const focusable = Array.from(sidebar.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+        .filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const closeOnDesktop = () => {
+      if (window.matchMedia('(min-width: 1024px)').matches) setOpen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', closeOnDesktop);
+    sidebar?.querySelector<HTMLElement>('a[href], button:not([disabled])')?.focus({ preventScroll: true });
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
+      document.body.style.overscrollBehavior = previousOverscroll;
+      document.body.classList.remove('al-mobile-navigation-open');
+      const trigger = document.getElementById('mobile-menu-trigger');
+      if (trigger instanceof HTMLElement && trigger.getClientRects().length > 0) trigger.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   if (blocked) {
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
@@ -74,7 +120,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {!isPublicRoute && <Sidebar open={open} onClose={() => setOpen(false)} />}
 
       <div className={'flex min-h-screen min-w-0 flex-col ' + (!isPublicRoute ? 'lg:pl-[264px]' : '')}>
-        <Header onMenu={() => setOpen(true)} showMenu={!isPublicRoute} />
+        <Header onMenu={() => setOpen(true)} menuOpen={open} showMenu={!isPublicRoute} />
         <main className="al-main-content flex-1">
           <div key={pathname} className="al-page-enter min-h-full">{children}</div>
         </main>

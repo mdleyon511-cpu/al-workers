@@ -9,9 +9,11 @@ import ThemeToggle from './ThemeToggle';
 
 export default function Header({
   onMenu,
+  menuOpen = false,
   showMenu = true
 }: {
   onMenu: () => void;
+  menuOpen?: boolean;
   showMenu?: boolean;
 }) {
   const [session, setSession] = useState<any>(null);
@@ -180,10 +182,12 @@ export default function Header({
         <div className="flex min-w-0 items-center gap-3">
           {showMenu && (
             <button
+              id="mobile-menu-trigger"
               type="button"
               onClick={onMenu}
               className="al-icon-button lg:hidden"
               aria-label="Open navigation"
+              aria-expanded={menuOpen}
               aria-controls="primary-navigation"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
@@ -194,7 +198,7 @@ export default function Header({
 
           <Link
             href={session ? '/dashboard' : '/'}
-            className={'al-topbar-brand ' + (showMenu ? 'lg:hidden' : '')}
+            className={'al-topbar-brand ' + (showMenu ? 'al-topbar-brand-mobile' : '')}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-8 w-8 rounded-lg" />
@@ -215,7 +219,112 @@ export default function Header({
               <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 2.75v18.5M17 7.2c0-1.45-2.1-2.6-4.8-2.6S7.4 5.75 7.4 7.2 9.5 9.8 12.2 9.8s4.8 1.15 4.8 2.6-2.1 2.6-4.8 2.6-4.8-1.15-4.8-2.6" />
               </svg>
-              {'$' + balance.toFixed(2) + ' USDT'}
+              <span className="al-balance-amount">{'
+            </div>
+          )}
+
+          {session && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationError('');
+                  setNotificationsOpen((current) => !current);
+                }}
+                aria-label={t('notifications')}
+                aria-expanded={notificationsOpen}
+                className="al-icon-button"
+              >
+                <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                </svg>
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 min-w-[17px] rounded-full bg-rose-600 px-1 text-center text-[10px] font-bold leading-[17px] text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notificationsOpen && (
+                <div className="al-notification-menu">
+                  <div className="flex items-center justify-between border-b border-[var(--al-border)] px-4 py-3">
+                    <span className="text-sm font-bold">{t('notifications')}</span>
+                    <button
+                      type="button"
+                      disabled={unreadCount === 0 || notificationBusy}
+                      aria-busy={notificationBusy}
+                      onClick={markAllNotificationsRead}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-400"
+                    >
+                      {notificationBusy && <span className="al-button-spinner" aria-hidden="true" />}
+                      {notificationBusy ? t('processing') : t('markAllRead')}
+                    </button>
+                  </div>
+
+                  {notificationError && (
+                    <p role="status" aria-live="polite" className="al-feedback mx-4 mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                      {notificationError}
+                    </p>
+                  )}
+
+                  <div className="max-h-[min(420px,70vh)] overflow-y-auto">
+                    {notifications.length === 0 && (
+                      <p className="p-5 text-sm text-[var(--al-muted)]">{t('noNotifications')}</p>
+                    )}
+                    {notifications.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openNotification(item)}
+                        className={'block w-full border-b border-[var(--al-border)] px-4 py-3 text-left transition hover:bg-[var(--al-surface-soft)] ' + (!item.is_read ? 'bg-blue-50/70 dark:bg-blue-950/25' : '')}
+                      >
+                        <span className="flex items-center gap-2 text-sm font-semibold">
+                          {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" />}
+                          {item.title || t('notifications')}
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-[var(--al-muted)]">{item.message}</span>
+                        <span className="mt-1.5 block text-[10px] text-[var(--al-muted)]">
+                          {new Date(item.created_at).toLocaleString()}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
+            className="al-control"
+            aria-label="Change language"
+          >
+            {lang === 'en' ? 'বাংলা' : 'EN'}
+          </button>
+
+          <ThemeToggle />
+
+          {session ? (
+            <button type="button" onClick={logout} className="al-control al-header-logout" aria-label={t('logout')}>
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10 17l5-5-5-5M15 12H3m9-8h6a2 2 0 012 2v12a2 2 0 01-2 2h-6" />
+              </svg>
+              <span className="al-header-logout-label">{t('logout')}</span>
+            </button>
+          ) : (
+            <>
+              <Link href="/login" className="al-control">{t('login')}</Link>
+              <Link href="/signup" className="al-control al-control-primary">{t('signup')}</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+ + balance.toFixed(2)}</span>
+              <span className="al-balance-unit">USDT</span>
             </div>
           )}
 

@@ -56,7 +56,7 @@ export default function WalletActivity({ refreshKey = 0 }: { refreshKey?: number
           <h2 className="mt-1 text-lg font-extrabold">{t('walletActivity')}</h2>
           <p className="mt-1 text-xs text-[var(--al-muted)]">{t('walletActivityDescription')}</p>
         </div>
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {(['all', 'income', 'outgoing'] as Filter[]).map((key) => (
             <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}
               className={'rounded-full px-3 py-1.5 text-[10px] font-bold ' + (filter === key ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)]')}>

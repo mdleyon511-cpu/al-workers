@@ -118,7 +118,7 @@ export default function AddFund() {
       <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#143b7d] via-blue-700 to-cyan-700 p-5 text-white shadow-lg sm:p-7">
         <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border border-white/10" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-100/80">{t('availableWalletBalance')}</p><p className="mt-2 text-4xl font-extrabold tracking-tight tabular-nums">{'$' + balance.toFixed(2)} <span className="text-base text-blue-100">USDT</span></p><p className="mt-2 text-xs text-blue-100/80">{t('fundsAddedAfterVerification')}</p></div>
+          <div><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-100/80">{t('availableWalletBalance')}</p><p className="al-wallet-balance-value mt-2 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl">{'$' + balance.toFixed(2)} <span className="text-base text-blue-100">USDT</span></p><p className="mt-2 text-xs text-blue-100/80">{t('fundsAddedAfterVerification')}</p></div>
           <div className="flex flex-wrap gap-2 text-xs font-bold"><span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2">{requests.filter((item) => item.status === 'pending').length} {t('pendingRequests')}</span><span className="rounded-xl border border-white/20 bg-white/10 px-3 py-2">{requests.filter((item) => item.status === 'verified').length} {t('verifiedRequests')}</span></div>
         </div>
       </section>
