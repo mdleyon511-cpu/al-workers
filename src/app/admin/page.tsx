@@ -73,41 +73,61 @@ export default function Admin() {
     const isSuper = (!!p && (p.is_admin || p.email === 'mdleyon611@gmail.com')) || isSuperAdminEmail(user.email);
     const perms: string[] = isSuper ? PERMS : (p?.admin_permissions || []);
     setMe({ isAdmin: isSuper || perms.length > 0, isSuper, perms, userId: user.id });
+    const firstAllowedTab = ALL_TABS.find((item) => isSuper || perms.includes(item.perm) ||
+      (item.id === 'payments' && (perms.includes('add_fund') || perms.includes('withdrawals'))));
+    if (firstAllowedTab) setTab(firstAllowedTab.id);
     if (!isSuper && perms.length === 0) { setReady(true); return; }
 
-    const [{ count: uCount }, { count: tCount }] = await Promise.all([
-      supabase.from('profiles').select('*', { count: 'exact', head: true }),
-      supabase.from('tasks').select('*', { count: 'exact', head: true })
+    const hasPermission = (permission: string) => isSuper || perms.includes(permission);
+    const getRows = async (query: any, label: string) => {
+      const { data, error } = await query;
+      if (error) console.error('[admin] ' + label + ':', error.message);
+      return data || [];
+    };
+
+    if (isSuper) {
+      const [{ count: uCount }, { count: tCount }] = await Promise.all([
+        supabase.from('profiles').select('*', { count: 'exact', head: true }),
+        supabase.from('tasks').select('*', { count: 'exact', head: true })
+      ]);
+      const [wdAll, fdAll, feeTx] = await Promise.all([
+        getRows(supabase.from('withdrawals').select('amount, status'), 'withdrawal overview'),
+        getRows(supabase.from('add_fund_requests').select('amount, status'), 'deposit overview'),
+        getRows(supabase.from('transactions').select('amount').eq('type', 'site_fee'), 'revenue overview')
+      ]);
+      setOverview({
+        users: uCount || 0,
+        tasks: tCount || 0,
+        withdrawn: wdAll.filter((x: any) => x.status === 'complete').reduce((a: number, x: any) => a + Number(x.amount), 0),
+        pendingWd: wdAll.filter((x: any) => x.status === 'pending').length,
+        funds: fdAll.filter((x: any) => x.status === 'verified').reduce((a: number, x: any) => a + Number(x.amount), 0),
+        revenue: feeTx.reduce((a: number, x: any) => a + Number(x.amount), 0)
+      });
+    } else {
+      setOverview({});
+    }
+
+    const [wd, fd, us, tk, rp0, an, vt, st, rpAll] = await Promise.all([
+      hasPermission('withdrawals') ? getRows(supabase.from('withdrawals').select('*, profiles(username, email)').order('created_at', { ascending: false }), 'withdrawals') : Promise.resolve([]),
+      hasPermission('add_fund') ? getRows(supabase.from('add_fund_requests').select('*, profiles(username, email)').order('created_at', { ascending: false }), 'deposits') : Promise.resolve([]),
+      hasPermission('users') ? getRows(supabase.from('profiles').select('*').order('created_at', { ascending: false }), 'users') : Promise.resolve([]),
+      hasPermission('support') ? getRows(supabase.from('support_tickets').select('*, profiles(username)').order('created_at', { ascending: false }), 'support tickets') : Promise.resolve([]),
+      hasPermission('support') ? getRows(supabase.from('support_replies').select('*').order('created_at'), 'support replies') : Promise.resolve([]),
+      hasPermission('announcements') ? getRows(supabase.from('announcements').select('*').order('created_at', { ascending: false }), 'announcements') : Promise.resolve([]),
+      hasPermission('announcements') ? getRows(supabase.from('announcement_votes').select('*'), 'announcement votes') : Promise.resolve([]),
+      hasPermission('rules') ? supabase.from('settings').select('value').eq('key', 'rules').maybeSingle().then(({ data, error }: any) => {
+        if (error) console.error('[admin] rules:', error.message);
+        return data;
+      }) : Promise.resolve(null),
+      hasPermission('reports') ? getRows(supabase.from('reports').select('*, profiles!reports_reported_fkey(username)').order('created_at', { ascending: false }), 'reports') : Promise.resolve([])
     ]);
-    const [{ data: wdAll }, { data: fdAll }, { data: feeTx }] = await Promise.all([
-      supabase.from('withdrawals').select('amount, status'),
-      supabase.from('add_fund_requests').select('amount, status'),
-      supabase.from('transactions').select('amount').eq('type', 'site_fee')
-    ]);
-    setOverview({
-      users: uCount || 0,
-      tasks: tCount || 0,
-      withdrawn: (wdAll || []).filter((x) => x.status === 'complete').reduce((a, x) => a + Number(x.amount), 0),
-      pendingWd: (wdAll || []).filter((x) => x.status === 'pending').length,
-      funds: (fdAll || []).filter((x) => x.status === 'verified').reduce((a, x) => a + Number(x.amount), 0),
-      revenue: (feeTx || []).reduce((a, x) => a + Number(x.amount), 0)
-    });
-    const [{ data: wd }, { data: fd }, { data: us }, { data: tk }, { data: rp0 }, { data: an }, { data: vt }, { data: st }, { data: rpAll }] = await Promise.all([
-      supabase.from('withdrawals').select('*, profiles(username, email)').order('created_at', { ascending: false }),
-      supabase.from('add_fund_requests').select('*, profiles(username, email)').order('created_at', { ascending: false }),
-      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-      supabase.from('support_tickets').select('*, profiles(username)').order('created_at', { ascending: false }),
-      supabase.from('support_replies').select('*').order('created_at'),
-      supabase.from('announcements').select('*').order('created_at', { ascending: false }),
-      supabase.from('announcement_votes').select('*'),
-      supabase.from('settings').select('value').eq('key', 'rules').maybeSingle(),
-      supabase.from('reports').select('*, profiles!reports_reported_fkey(username)').order('created_at', { ascending: false })
-    ]);
-    setWithdrawals(wd || []); setFunds(fd || []); setUsers(us || []);
-    setTickets(tk || []); setReplies(rp0 || []); setReports(rpAll || []);
-    setAnnouncements(an || []); setVotes(vt || []);
+    setWithdrawals(wd); setFunds(fd); setUsers(us);
+    setTickets(tk); setReplies(rp0); setReports(rpAll);
+    setAnnouncements(an); setVotes(vt);
     setRules(st?.value || '');
-    setPaymentConfig(await loadPaymentConfig(supabase));
+    if (isSuper || hasPermission('add_fund') || hasPermission('withdrawals')) {
+      setPaymentConfig(await loadPaymentConfig(supabase));
+    }
 
     if (isSuper || perms.includes('tasks')) {
       const [taskResult, submissionResult] = await Promise.all([
