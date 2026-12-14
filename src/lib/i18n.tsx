@@ -394,8 +394,7 @@ const en: Dict = {
   lastThirtyDays: 'Last 30 days',
   walletOverviewLedgerNote: 'Incoming and outgoing totals include all wallet ledger entries recorded during the last 30 days.',
   walletAddFundShortcut: 'Add funds to your AL Workers wallet.',
-  walletWithdrawShortcut: 'Request a payout to your preferred destination.'
-
+  walletWithdrawShortcut: 'Request a payout to your preferred destination.',
   transactionTaskEarning: 'Task earning',
   transactionAddFund: 'Deposit verified',
   transactionWithdraw: 'Withdrawal',
@@ -800,8 +799,7 @@ const bn: Dict = {
   lastThirtyDays: 'গত ৩০ দিন',
   walletOverviewLedgerNote: 'গত ৩০ দিনে রেকর্ড করা সব ওয়ালেট লেনদেনের মোট জমা ও খরচ এখানে দেখানো হয়েছে।',
   walletAddFundShortcut: 'আপনার AL Workers ওয়ালেটে ফান্ড যোগ করুন।',
-  walletWithdrawShortcut: 'আপনার পছন্দের মাধ্যমে পেমেন্ট নেওয়ার অনুরোধ করুন।'
-
+  walletWithdrawShortcut: 'আপনার পছন্দের মাধ্যমে পেমেন্ট নেওয়ার অনুরোধ করুন।',
   transactionTaskEarning: 'টাস্ক থেকে আয়',
   transactionAddFund: 'যাচাইকৃত ডিপোজিট',
   transactionWithdraw: 'উইথড্র',
