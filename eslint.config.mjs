@@ -1,10 +1,12 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextPlugin from "@next/eslint-plugin-next";
 import reactHooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
 
 export default defineConfig([
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
+    extends: [tseslint.configs.recommended],
     plugins: {
       "@next/next": nextPlugin,
       "react-hooks": reactHooks
