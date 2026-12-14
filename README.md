@@ -10,6 +10,7 @@
 3. বাম সাইডবারে **SQL Editor** খুলুন → **New query**
 4. এই রিপোর `supabase/schema.sql` ফাইলের পুরো কোড কপি করে পেস্ট করুন → **Run** ক্লিক করুন
    - এতে সব টেবিল, নিরাপত্তা রুল, ওয়েলকাম বোনাস (0.2), রেফারেল বোনাস (0.1), টাস্ক ফি (১০%) সেট হয়ে যাবে
+5. **Phase 07 Support Center আপডেট:** আগে থেকে চালু থাকা ডেটাবেসে `supabase/migration-8-support-center.sql` ফাইলটি একবার SQL Editor-এ চালান। এটি বিদ্যমান টিকেট মুছবে না; Category এবং private attachment storage যোগ করবে। নতুন ডেটাবেসে `schema.sql`-এই আপডেট অন্তর্ভুক্ত আছে।
 
 ### ২. Supabase Auth সেটিং
 1. **Authentication → Providers → Email** চালু রাখুন

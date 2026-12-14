@@ -1,4 +1,6 @@
 'use client';
+
+import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
@@ -39,6 +41,8 @@ export default function Admin() {
   const [annText, setAnnText] = useState('');
   const [replyMap, setReplyMap] = useState<any>({});
   const [search, setSearch] = useState('');
+  const [ticketSearch, setTicketSearch] = useState('');
+  const [ticketStatus, setTicketStatus] = useState('all');
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
   const [paymentMessage, setPaymentMessage] = useState('');
@@ -162,7 +166,13 @@ export default function Admin() {
     load();
   }
   async function closeTicket(id: string) {
-    await supabase.from('support_tickets').update({ status: 'closed' }).eq('id', id);
+    const { error } = await supabase.from('support_tickets').update({ status: 'closed' }).eq('id', id);
+    if (error) return alert('❌ ' + error.message);
+    load();
+  }
+  async function updateTicketStatus(id: string, status: 'open' | 'answered') {
+    const { error } = await supabase.from('support_tickets').update({ status }).eq('id', id);
+    if (error) return alert('❌ ' + error.message);
     load();
   }
   async function postAnn(e: any) {
@@ -365,28 +375,69 @@ export default function Admin() {
       )}
 
       {tab === 'support' && (
-        <div className="space-y-3">
-          {tickets.map((tk) => (
-            <div key={tk.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-xs font-bold dark:bg-gray-800">{tk.ticket_code}</span>
-                <b>{tk.subject}</b>
-                <span className="text-gray-500">@{tk.profiles?.username}</span>
-                <span className="ml-auto font-semibold">{tk.status}</span>
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">HELPDESK WORKSPACE</p>
+                <h2 className="mt-1 text-xl font-bold">Support inbox</h2>
+                <p className="mt-1 text-sm text-gray-500">Review incoming requests, follow the conversation and update ticket status.</p>
               </div>
-              <p className="mt-2">{tk.details}</p>
-              {replies.filter((r) => r.ticket_id === tk.id).map((r) => (
-                <p key={r.id} className="mt-1 rounded-lg bg-gray-100 p-2 dark:bg-gray-800"><b>{r.from_admin ? '👑 Me:' : '@' + tk.profiles?.username + ':'}</b> {r.message}</p>
-              ))}
-              {tk.status !== 'closed' && (
-                <div className="mt-2 flex gap-2">
-                  <input placeholder={t('reply') + '...'} value={replyMap[tk.id] || ''}
-                    onChange={(e) => setReplyMap({ ...replyMap, [tk.id]: e.target.value })}
-                    className="flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-                  <button onClick={() => sendReply(tk.id)} className="rounded-lg bg-blue-600 px-4 font-semibold text-white">{t('send')}</button>
-                  <button onClick={() => closeTicket(tk.id)} className="rounded-lg border border-gray-300 px-3 dark:border-gray-700">Close</button>
+              <div className="flex gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-blue-50 px-3 py-1.5 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">{tickets.filter((x) => x.status === 'open').length} Open</span>
+                <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{tickets.filter((x) => x.status === 'answered').length} Answered</span>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
+              <input value={ticketSearch} onChange={(e) => setTicketSearch(e.target.value)} placeholder={t('supportSearchTickets')}
+                className="w-full rounded-xl border border-gray-300 bg-transparent px-3.5 py-2.5 text-sm dark:border-gray-700" />
+              <select value={ticketStatus} onChange={(e) => setTicketStatus(e.target.value)}
+                aria-label={t('supportFilterStatus')}
+                className="rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-950">
+                <option value="all">{t('supportAllStatuses')}</option>
+                <option value="open">{t('supportStatusOpen')}</option>
+                <option value="answered">{t('supportStatusAnswered')}</option>
+                <option value="closed">{t('supportStatusClosed')}</option>
+              </select>
+            </div>
+          </div>
+          {tickets.filter((tk) => {
+            const query = ticketSearch.trim().toLowerCase();
+            const searchable = [tk.ticket_code, tk.subject, tk.profiles?.username].filter(Boolean).join(' ').toLowerCase();
+            return (!query || searchable.includes(query)) && (ticketStatus === 'all' || tk.status === ticketStatus);
+          }).length === 0 && (
+            <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500 dark:border-gray-700">
+              {tickets.length ? t('supportNoMatchingTickets') : 'No support tickets have been submitted.'}
+            </div>
+          )}
+          {tickets.filter((tk) => {
+            const query = ticketSearch.trim().toLowerCase();
+            const searchable = [tk.ticket_code, tk.subject, tk.profiles?.username].filter(Boolean).join(' ').toLowerCase();
+            return (!query || searchable.includes(query)) && (ticketStatus === 'all' || tk.status === ticketStatus);
+          }).map((tk) => (
+            <div key={tk.id} className="rounded-2xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-gray-100 px-2.5 py-1 font-mono text-xs font-bold dark:bg-gray-800">{tk.ticket_code}</span>
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                  {t(tk.category === 'payment' ? 'supportPaymentTitle' : tk.category === 'task' ? 'supportTaskTitle' : tk.category === 'account' ? 'supportAccountTitle' : 'supportOtherTitle')}
+                </span>
+                <span className={'ml-auto rounded-full px-2.5 py-1 text-xs font-bold ' + (tk.status === 'answered' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : tk.status === 'closed' ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' : 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300')}>{t(tk.status === 'answered' ? 'supportStatusAnswered' : tk.status === 'closed' ? 'supportStatusClosed' : 'supportStatusOpen')}</span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="break-words text-base font-bold text-slate-900 dark:text-white">{tk.subject}</h3>
+                  <p className="mt-1 text-xs text-gray-500">@{tk.profiles?.username || 'user'} · {new Date(tk.created_at).toLocaleString()}</p>
                 </div>
-              )}
+                <span className="text-xs text-gray-500">{replies.filter((r) => r.ticket_id === tk.id).length} {t('supportReplies')}</span>
+              </div>
+              <p className="mt-3 line-clamp-2 whitespace-pre-wrap text-sm leading-6 text-gray-600 dark:text-gray-300">{tk.details}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <Link href={'/support/' + tk.id} className="rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-800">{t('supportOpenConversation')}</Link>
+                {tk.status === 'open' && <button onClick={() => updateTicketStatus(tk.id, 'answered')} className="rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:text-emerald-300">{t('supportMarkAnswered')}</button>}
+                {tk.status === 'answered' && <button onClick={() => updateTicketStatus(tk.id, 'open')} className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:text-blue-300">{t('supportReopenTicket')}</button>}
+                {tk.status !== 'closed' && <button onClick={() => closeTicket(tk.id)} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-300">{t('supportCloseTicket')}</button>}
+                {tk.status === 'closed' && <button onClick={() => updateTicketStatus(tk.id, 'open')} className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:text-blue-300">{t('supportReopenTicket')}</button>}
+              </div>
             </div>
           ))}
         </div>
@@ -394,21 +445,31 @@ export default function Admin() {
 
       {tab === 'announcements' && (
         <div className="space-y-4">
-          <form onSubmit={postAnn} className="flex gap-2">
-            <input placeholder="New announcement..." value={annText} onChange={(e) => setAnnText(e.target.value)}
-              className="flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 dark:border-gray-700" />
-            <button className="rounded-lg bg-blue-600 px-5 font-semibold text-white">Post</button>
-          </form>
-          {announcements.map((a) => {
-            const ups = votes.filter((v) => v.announcement_id === a.id && v.vote === 1).length;
-            const downs = votes.filter((v) => v.announcement_id === a.id && v.vote === -1).length;
-            return (
-              <div key={a.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-                <p className="font-semibold">{a.message}</p>
-                <p className="mt-1 text-sm text-gray-500">👍 {ups} | 👎 {downs} | {new Date(a.created_at).toLocaleString()}</p>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">PLATFORM COMMUNICATIONS</p>
+            <h2 className="mt-1 text-xl font-bold">Publish an announcement</h2>
+            <p className="mt-1 text-sm text-gray-500">Share service notices and platform updates with every user.</p>
+            <form onSubmit={postAnn} className="mt-4 space-y-3">
+              <textarea required maxLength={3000} rows={4} placeholder="Write a clear announcement..." value={annText} onChange={(e) => setAnnText(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 bg-transparent px-3.5 py-3 text-sm dark:border-gray-700" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-gray-500">{annText.length}/3000</span>
+                <button disabled={!annText.trim()} className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Publish announcement</button>
               </div>
-            );
-          })}
+            </form>
+          </div>
+          <div className="space-y-3">
+            {announcements.map((a) => {
+              const ups = votes.filter((v) => v.announcement_id === a.id && v.vote === 1).length;
+              const downs = votes.filter((v) => v.announcement_id === a.id && v.vote === -1).length;
+              return (
+                <div key={a.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                  <p className="whitespace-pre-wrap text-sm leading-6">{a.message}</p>
+                  <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800">👍 {ups} · 👎 {downs} · {new Date(a.created_at).toLocaleString()}</p>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
