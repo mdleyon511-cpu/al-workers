@@ -3,8 +3,9 @@ import Shell from '@/components/Shell';
 import { LanguageProvider } from '@/lib/i18n';
 
 export const metadata = {
-  title: 'AL Workers - Microtask Earning',
-  description: 'AL Workers: USDT microtask earning platform',
+  title: 'AL Workers — Microtask Marketplace',
+  description: 'Find microtasks, earn USDT, and launch campaigns with AL Workers.',
+  applicationName: 'AL Workers',
   icons: { icon: '/icon.png' }
 };
 
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+      <body className="min-h-screen antialiased">
         <LanguageProvider>
           <Shell>{children}</Shell>
         </LanguageProvider>
