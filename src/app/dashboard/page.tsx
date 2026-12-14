@@ -1,4 +1,5 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -6,17 +7,44 @@ import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import WorkerQualityBadge from '@/components/WorkerQualityBadge';
+import { readSavedTaskIds } from '@/lib/saved-tasks';
+
+type DashboardTask = {
+  id: string;
+  title: string;
+  price: number | string;
+  workers: number;
+  filled: number;
+  category?: string;
+  created_at: string;
+  profiles?: { username?: string } | null;
+};
+
+function categoryKey(category?: string) {
+  const keys: Record<string, string> = {
+    youtube: 'categoryYoutube',
+    facebook: 'categoryFacebook',
+    telegram: 'categoryTelegram',
+    website_visit: 'categoryWebsiteVisit',
+    app_install: 'categoryAppInstall',
+    social_media: 'categorySocialMedia'
+  };
+  return keys[category || ''] || 'categoryOther';
+}
 
 export default function Dashboard() {
   const [profile, setProfile] = useState<any>(null);
   const [stats, setStats] = useState<any>(null);
   const [week, setWeek] = useState<{ day: string; amount: number }[]>([]);
   const [recent, setRecent] = useState<any[]>([]);
+  const [recommended, setRecommended] = useState<DashboardTask[]>([]);
+  const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState('');
   const { t } = useLang();
 
   useEffect(() => {
     let active = true;
+
     (async () => {
       try {
         const supabase = createClient();
@@ -31,19 +59,25 @@ export default function Dashboard() {
         }
         setProfile(p);
 
-        const [subs, wd, tx] = await Promise.all([
+        const [subs, wd, tx, tasks] = await Promise.all([
           supabase.from('submissions').select('status').eq('worker', user.id),
           supabase.from('withdrawals').select('amount, status').eq('user', user.id),
           supabase.from('transactions')
             .select('id, amount, type, note, created_at')
             .eq('user', user.id)
             .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+            .order('created_at', { ascending: false }),
+          supabase.from('tasks')
+            .select('id, title, price, workers, filled, category, created_at, poster, profiles!tasks_poster_fkey(username)')
+            .eq('status', 'active')
             .order('created_at', { ascending: false })
+            .limit(12)
         ]);
 
         if (subs.error) console.error('[dashboard] submissions:', subs.error.message);
         if (wd.error) console.error('[dashboard] withdrawals:', wd.error.message);
         if (tx.error) console.error('[dashboard] transactions:', tx.error.message);
+        if (tasks.error) console.error('[dashboard] recommended tasks:', tasks.error.message);
         if (!active) return;
 
         const subsData = subs.data || [];
@@ -71,6 +105,7 @@ export default function Dashboard() {
             .reduce((total, x) => total + Number(x.amount), 0)
         });
         setRecent(txData.slice(0, 6));
+        setRecommended((tasks.data || []).filter((task: any) => task.poster !== user.id && Number(task.workers || 0) > Number(task.filled || 0)).slice(0, 4) as DashboardTask[]);
 
         const days: { day: string; amount: number }[] = [];
         for (let i = 6; i >= 0; i--) {
@@ -79,7 +114,7 @@ export default function Dashboard() {
           const amount = txData
             .filter((x) => x.type === 'task_earning' && x.created_at.slice(0, 10) === key)
             .reduce((total, x) => total + Number(x.amount), 0);
-          days.push({ day: key.slice(5), amount });
+          days.push({ day: d.toLocaleDateString(undefined, { weekday: 'short' }), amount });
         }
         setWeek(days);
       } catch (e: any) {
@@ -93,16 +128,24 @@ export default function Dashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    const updateSaved = () => setSavedCount(readSavedTaskIds().length);
+    updateSaved();
+    window.addEventListener('al-saved-tasks-changed', updateSaved);
+    window.addEventListener('storage', updateSaved);
+    return () => {
+      window.removeEventListener('al-saved-tasks-changed', updateSaved);
+      window.removeEventListener('storage', updateSaved);
+    };
+  }, []);
+
   if (error) {
     return (
-      <div className="rounded-xl bg-red-50 p-6 dark:bg-red-950">
-        <h2 className="text-lg font-bold text-red-700 dark:text-red-300">⚠️ Could not load your profile</h2>
-        <p className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>
-        <button
-          onClick={() => location.reload()}
-          className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white"
-        >
-          Retry
+      <div className="al-card mx-auto max-w-2xl border-rose-200 p-6 dark:border-rose-900">
+        <h2 className="text-lg font-bold text-rose-700 dark:text-rose-300">{t('dashboardLoadError')}</h2>
+        <p className="mt-2 text-sm text-[var(--al-muted)]">{error}</p>
+        <button type="button" onClick={() => location.reload()} className="al-control al-control-primary mt-4">
+          {t('retry')}
         </button>
       </div>
     );
@@ -112,120 +155,226 @@ export default function Dashboard() {
 
   const max = Math.max(...week.map((w) => w.amount), 0.01);
   const statusBadge: Record<string, string> = {
-    active: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
-    restricted: 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300',
-    suspended: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
+    active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+    restricted: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+    suspended: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
   };
+
   const actions = [
-    { href: '/find-task', label: t('findTask'), c: 'from-blue-600 to-cyan-500' },
-    { href: '/post-task', label: t('postTask'), c: 'from-indigo-600 to-blue-500' },
-    { href: '/withdraw', label: t('withdraw'), c: 'from-emerald-600 to-green-500' },
-    { href: '/add-fund', label: t('addFund'), c: 'from-cyan-600 to-teal-500' },
-    { href: '/referral', label: t('referral'), c: 'from-violet-600 to-purple-500' },
-    { href: '/profile', label: t('profile'), c: 'from-slate-600 to-gray-500' },
-    { href: '/support', label: t('support'), c: 'from-pink-600 to-rose-500' }
+    { href: '/find-task', label: t('browseTasks'), detail: t('browseTasksDescription'), icon: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35', primary: true },
+    { href: '/my-task', label: t('myTask'), detail: t('myTaskDescription'), icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2' },
+    { href: '/withdraw', label: t('withdraw'), detail: t('withdrawDescription'), icon: 'M12 19V5m-7 7 7 7 7-7' },
+    { href: '/post-task', label: t('postTask'), detail: t('postTaskDescription'), icon: 'M12 4v16m8-8H4' }
   ];
 
   const statCards = [
-    { label: t('totalEarned'), value: '$' + stats.earned.toFixed(2) },
-    { label: t('approved'), value: stats.approved },
-    { label: t('onReview'), value: stats.review },
-    { label: t('totalWithdrawn'), value: '$' + stats.withdrawn.toFixed(2) },
-    { label: t('approvalRate'), value: stats.approvalRate.toFixed(1) + '%' },
-    { label: t('completedTasksCount'), value: stats.completedTasks }
+    { label: t('totalEarned'), value: '$' + stats.earned.toFixed(2), detail: t('lastSevenDays'), icon: 'M12 2v20m7-16H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H5', tone: 'blue' },
+    { label: t('completedTasksCount'), value: stats.completedTasks, detail: t('approvedSubmissions'), icon: 'm5 12 4 4L19 6', tone: 'green' },
+    { label: t('approvalRate'), value: stats.approvalRate.toFixed(1) + '%', detail: t('basedOnReviewedTasks'), icon: 'M4 19V5m0 14h16M8 15l3-4 3 2 5-7', tone: 'cyan' },
+    { label: t('onReview'), value: stats.review, detail: t('waitingForReview'), icon: 'M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z', tone: 'amber' }
   ];
 
+  const toneClasses: Record<string, string> = {
+    blue: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
+    green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+    cyan: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-300',
+    amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="al-enter space-y-7">
       {profile.status !== 'active' && (
-        <div className="rounded-xl bg-red-100 p-4 font-semibold text-red-700 dark:bg-red-900 dark:text-red-200">
-          ⚠️ {t('accountStatus')}: {profile.status}
-          {profile.status_reason ? ' — ' + profile.status_reason : ''}. {t('support')}: /support
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <span className="font-semibold">{t('accountStatus')}: {t(profile.status) || profile.status}{profile.status_reason ? ' — ' + profile.status_reason : ''}</span>
+          <Link href="/support" className="font-bold underline underline-offset-2">{t('contactSupport')}</Link>
         </div>
       )}
 
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 p-6 text-white shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#173b83] via-blue-700 to-cyan-700 p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -right-5 -top-12 h-52 w-52 rounded-full border border-white/10" />
+        <div className="relative flex flex-wrap items-start justify-between gap-5">
           <div>
-            <p className="text-sm opacity-80">{t('balance')}</p>
-            <h1 className="text-4xl font-extrabold">
-              {'$' + Number(profile.balance).toFixed(2)}{' '}
-              <span className="text-lg font-semibold opacity-80">USDT</span>
-            </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-90">
-              <span>Hi, {profile.name} (@{profile.username})</span>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-100/80">{t('workerWorkspace')}</p>
+            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">{t('welcomeBack')}, {profile.name || profile.username}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-blue-100">
+              <span>@{profile.username}</span>
+              <span className="text-white/40">•</span>
+              <span className={'rounded-full px-2.5 py-1 text-[11px] font-bold ' + (statusBadge[profile.status] || 'bg-white/15 text-white')}>{t(profile.status) || profile.status}</span>
               <WorkerQualityBadge verified={!!stats.verifiedPro} />
             </div>
+            <p className="mt-5 text-xs font-semibold text-blue-100/80">{t('availableBalance')}</p>
+            <div className="mt-1 flex flex-wrap items-end gap-2">
+              <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">{'$' + Number(profile.balance).toFixed(2)}</span>
+              <span className="pb-1 text-sm font-bold text-blue-100">USDT</span>
+            </div>
+            <p className="mt-2 text-xs text-blue-100/75">{t('walletBalanceNote')}</p>
           </div>
-          <span className={'rounded-full px-4 py-1.5 text-sm font-bold ' + (statusBadge[profile.status] || '')}>
-            {t(profile.status) || profile.status}
-          </span>
-        </div>
-      </div>
 
-      <div>
-        <h2 className="mb-2 font-bold">{t('quickActions')}</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="flex flex-wrap gap-2">
+            <Link href="/find-task" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-extrabold text-blue-800 shadow-sm transition hover:-translate-y-0.5 hover:bg-blue-50">
+              {t('browseTasks')} <span aria-hidden="true">→</span>
+            </Link>
+            <Link href="/add-fund" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/35 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/15">
+              {t('addFund')}
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {statCards.map((stat) => (
+          <article key={stat.label} className="al-card flex items-start gap-3 p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-md">
+            <span className={'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ' + toneClasses[stat.tone]}>
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d={stat.icon} />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--al-muted)]">{stat.label}</p>
+              <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums">{stat.value}</p>
+              <p className="mt-1 text-[10px] text-[var(--al-muted)]">{stat.detail}</p>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="al-page-eyebrow">{t('workspaceShortcuts')}</p>
+            <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t('quickActions')}</h2>
+          </div>
+          <Link href="/profile" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">{t('manageProfile')} →</Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {actions.map((action) => (
-            <Link
-              key={action.href}
-              href={action.href}
-              className={'rounded-xl bg-gradient-to-r ' + action.c + ' p-3 text-center text-sm font-bold text-white shadow transition hover:scale-[1.03] hover:shadow-lg'}
-            >
-              {action.label}
+            <Link key={action.href} href={action.href} className={'group flex items-center gap-3 rounded-2xl border p-4 transition duration-150 hover:-translate-y-0.5 hover:shadow-md ' + (action.primary ? 'border-blue-200 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/35' : 'border-[var(--al-border)] bg-[var(--al-surface)]')}>
+              <span className={'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ' + (action.primary ? 'bg-blue-600 text-white' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)]')}>
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d={action.icon} />
+                </svg>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-extrabold">{action.label}</span>
+                <span className="mt-1 block text-[11px] leading-5 text-[var(--al-muted)]">{action.detail}</span>
+              </span>
+              <span className="text-sm text-[var(--al-muted)] transition group-hover:translate-x-0.5">→</span>
             </Link>
           ))}
         </div>
-      </div>
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {statCards.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-gray-800 dark:bg-gray-900"
-          >
-            <p className="text-sm text-gray-500">{stat.label}</p>
-            <p className="text-2xl font-bold">{stat.value}</p>
+      <section className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
+        <div className="al-card min-w-0 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="al-page-eyebrow">{t('forYou')}</p>
+              <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t('recommendedTasks')}</h2>
+            </div>
+            <Link href="/find-task" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">{t('viewAllTasks')} →</Link>
           </div>
-        ))}
-      </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <h2 className="mb-4 font-bold">📊 {t('weeklyEarnings')}</h2>
-          <div className="flex h-36 items-end gap-2">
+          {recommended.length === 0 ? (
+            <div className="mt-4 rounded-xl bg-[var(--al-surface-soft)] p-5 text-center">
+              <p className="text-sm font-semibold">{t('noRecommendedTasks')}</p>
+              <p className="mt-1 text-xs text-[var(--al-muted)]">{t('checkTaskMarketplace')}</p>
+              <Link href="/find-task" className="al-control al-control-primary mt-3">{t('browseTasks')}</Link>
+            </div>
+          ) : (
+            <div className="mt-4 divide-y divide-[var(--al-border)]">
+              {recommended.map((task) => {
+                const remaining = Math.max(Number(task.workers || 0) - Number(task.filled || 0), 0);
+                return (
+                  <Link key={task.id} href="/find-task" className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">↗</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{task.title}</span>
+                      <span className="mt-1 block text-[11px] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {t('by')} @{task.profiles?.username || t('advertiser')}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(task.price).toFixed(2)}</span>
+                      <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{remaining} {t('slotsLeft')}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="al-card p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="al-page-eyebrow">{t('yourCollection')}</p>
+              <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t('savedTasks')}</h2>
+              <p className="mt-1 text-xs leading-5 text-[var(--al-muted)]">{t('savedTasksDescription')}</p>
+            </div>
+            <span className="flex h-10 min-w-10 items-center justify-center rounded-xl bg-amber-50 px-2 text-sm font-extrabold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{savedCount}</span>
+          </div>
+          <Link href="/find-task?view=saved" className="mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--al-border)] px-3 text-xs font-bold transition hover:bg-[var(--al-surface-soft)]">
+            {t('openSavedTasks')} →
+          </Link>
+        </div>
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-2">
+        <div className="al-card p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="al-page-eyebrow">{t('lastSevenDays')}</p>
+              <h2 className="mt-1 text-base font-extrabold">{t('weeklyEarnings')}</h2>
+            </div>
+            <span className="text-xs font-bold text-[var(--al-muted)]">USDT</span>
+          </div>
+          <div className="mt-5 flex h-36 items-end gap-2">
             {week.map((day) => (
-              <div key={day.day} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-[10px]">{day.amount.toFixed(2)}</span>
-                <div
-                  className="w-full rounded-t bg-gradient-to-t from-blue-600 to-cyan-400 transition-all"
-                  style={{ height: (day.amount / max) * 100 + '%' }}
-                />
-                <span className="text-[10px] text-gray-500">{day.day}</span>
+              <div key={day.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+                <span className="text-[9px] font-semibold tabular-nums text-[var(--al-muted)]">{day.amount.toFixed(2)}</span>
+                <div className="flex h-24 w-full items-end overflow-hidden rounded-t-md bg-blue-50 dark:bg-blue-950/40">
+                  <div className="al-chart-bar w-full rounded-t-md bg-gradient-to-t from-blue-700 to-cyan-500" style={{ height: Math.max((day.amount / max) * 100, day.amount > 0 ? 4 : 1) + '%' }} />
+                </div>
+                <span className="text-[10px] font-medium text-[var(--al-muted)]">{day.day}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <h2 className="mb-3 font-bold">🕘 {t('recentActivity')}</h2>
-          {recent.length === 0 && <p className="text-sm text-gray-500">{t('earnedToday')}</p>}
-          <div className="space-y-2">
-            {recent.map((transaction) => (
-              <div
-                key={transaction.id}
-                className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800"
-              >
-                <span className="font-medium">{transaction.type.replace('_', ' ')}</span>
-                <span className={Number(transaction.amount) >= 0 ? 'font-bold text-green-600' : 'font-bold text-red-500'}>
-                  {Number(transaction.amount) >= 0 ? '+' : ''}
-                  {Number(transaction.amount).toFixed(2)}
-                </span>
-              </div>
-            ))}
+        <div className="al-card p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="al-page-eyebrow">{t('accountActivity')}</p>
+              <h2 className="mt-1 text-base font-extrabold">{t('recentActivity')}</h2>
+            </div>
+            <Link href="/withdraw" className="text-xs font-bold text-blue-600 dark:text-blue-400">{t('wallet')} →</Link>
           </div>
+          {recent.length === 0 ? (
+            <p className="mt-5 rounded-xl bg-[var(--al-surface-soft)] p-4 text-sm text-[var(--al-muted)]">{t('noRecentActivity')}</p>
+          ) : (
+            <div className="mt-3 divide-y divide-[var(--al-border)]">
+              {recent.map((transaction) => (
+                <div key={transaction.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold capitalize">{String(transaction.type || '').replace(/_/g, ' ')}</span>
+                    <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{new Date(transaction.created_at).toLocaleDateString()}</span>
+                  </span>
+                  <span className={'shrink-0 text-sm font-extrabold tabular-nums ' + (Number(transaction.amount) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300')}>
+                    {Number(transaction.amount) >= 0 ? '+' : ''}{Number(transaction.amount).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      </section>
+
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-4 py-4">
+        <div>
+          <p className="text-sm font-extrabold">{t('needHelpWithTasks')}</p>
+          <p className="mt-1 text-xs text-[var(--al-muted)]">{t('supportCanHelp')}</p>
+        </div>
+        <Link href="/support" className="al-control">{t('contactSupport')} →</Link>
+      </section>
     </div>
   );
 }
