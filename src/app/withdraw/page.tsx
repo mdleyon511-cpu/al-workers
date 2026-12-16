@@ -53,7 +53,10 @@ export default function Withdraw() {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const loadTask = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(loadTask);
+  }, [load]);
 
   const visibleRequests = useMemo(() => requests.filter((item) => filter === 'all' || item.status === filter), [requests, filter]);
   const estimatedBdt = Math.max(0, Number(amount) || 0) * config.usdtBdtRate;
