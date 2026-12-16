@@ -41,6 +41,17 @@ type CampaignSummary = {
   spent: number;
 };
 
+type TaskPriceRelation = { price: number | string | null } | TaskPriceRelation[] | null;
+type SubmissionWithTaskPrice = {
+  status: string;
+  tasks: TaskPriceRelation;
+};
+
+function relatedTaskPrice(relation: TaskPriceRelation | undefined): number {
+  if (Array.isArray(relation)) return relatedTaskPrice(relation[0]);
+  return Number(relation?.price ?? 0);
+}
+
 function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -168,7 +179,7 @@ export default function Dashboard() {
         if (campaignTasksResult.error) console.error('[dashboard] advertiser tasks:', campaignTasksResult.error.message);
         if (!active) return;
 
-        const submissionRows = submissionsResult.data || [];
+        const submissionRows = (submissionsResult.data || []) as SubmissionWithTaskPrice[];
         const withdrawalRows = withdrawalsResult.data || [];
         const transactionRows = (transactionsResult.data || []) as DashboardTransaction[];
         const todayKey = localDateKey(new Date());
@@ -195,7 +206,7 @@ export default function Dashboard() {
           verifiedPro: approvedTasks.length >= 5 && approvalRate >= 90,
           todayEarned: todayEarnings.reduce((total, item) => total + Number(item.amount), 0),
           todayTasks: todayEarnings.length,
-          reviewAmount: pendingTasks.reduce((total, item) => total + Number(item.tasks?.[0]?.price || 0), 0),
+          reviewAmount: pendingTasks.reduce((total, item) => total + relatedTaskPrice(item.tasks), 0),
           reviewTasks: pendingTasks.length,
           withdrawn: completedWithdrawals.reduce((total, item) => total + Number(item.amount), 0),
           payoutCount: completedWithdrawals.length
@@ -210,7 +221,7 @@ export default function Dashboard() {
 
         const campaignTasks = campaignTasksResult.data || [];
         const campaignIds = campaignTasks.map((task) => task.id);
-        let campaignSubmissions: any[] = [];
+        let campaignSubmissions: SubmissionWithTaskPrice[] = [];
 
         if (campaignIds.length > 0) {
           const campaignSubmissionsResult = await supabase.from('submissions')
@@ -220,14 +231,14 @@ export default function Dashboard() {
           if (campaignSubmissionsResult.error) {
             console.error('[dashboard] advertiser submissions:', campaignSubmissionsResult.error.message);
           } else {
-            campaignSubmissions = campaignSubmissionsResult.data || [];
+            campaignSubmissions = (campaignSubmissionsResult.data || []) as SubmissionWithTaskPrice[];
           }
         }
 
         if (!active) return;
         const approvedCampaignSubmissions = campaignSubmissions.filter((item) => item.status === 'approved');
         const approvedCampaignPayouts = approvedCampaignSubmissions.reduce(
-          (total, item) => total + Number(item.tasks?.[0]?.price || 0), 0
+          (total, item) => total + relatedTaskPrice(item.tasks), 0
         );
         const campaignFees = campaignTasks.reduce((total, item) => total + Number(item.fee || 0), 0);
 
