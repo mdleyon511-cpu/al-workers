@@ -1,23 +1,53 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLang } from '@/lib/i18n';
 
+type Puzzle = { a: number; b: number };
+
+const SERVER_PUZZLE: Puzzle = { a: 2, b: 3 };
+let clientPuzzle: Puzzle | null = null;
+const puzzleListeners = new Set<() => void>();
+
+function createPuzzle(): Puzzle {
+  return {
+    a: 1 + Math.floor(Math.random() * 9),
+    b: 1 + Math.floor(Math.random() * 9)
+  };
+}
+
+function getPuzzleSnapshot(): Puzzle {
+  if (!clientPuzzle) clientPuzzle = createPuzzle();
+  return clientPuzzle;
+}
+
+function getServerPuzzleSnapshot(): Puzzle {
+  return SERVER_PUZZLE;
+}
+
+function subscribeToPuzzle(onChange: () => void) {
+  puzzleListeners.add(onChange);
+  return () => puzzleListeners.delete(onChange);
+}
+
+function refreshPuzzle() {
+  clientPuzzle = createPuzzle();
+  puzzleListeners.forEach((listener) => listener());
+}
+
 export default function Captcha({ onValid }: { onValid: (value: boolean) => void }) {
-  const [a, setA] = useState(0);
-  const [b, setB] = useState(0);
+  const { a, b } = useSyncExternalStore(
+    subscribeToPuzzle,
+    getPuzzleSnapshot,
+    getServerPuzzleSnapshot
+  );
   const [answer, setAnswer] = useState('');
   const { t } = useLang();
 
   function reset() {
-    setA(1 + Math.floor(Math.random() * 9));
-    setB(1 + Math.floor(Math.random() * 9));
+    refreshPuzzle();
     setAnswer('');
   }
-
-  useEffect(() => {
-    reset();
-  }, []);
 
   useEffect(() => {
     onValid(Number(answer) === a + b && answer !== '');
