@@ -40,6 +40,10 @@ export default function Header({
 
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
+      if (!nextSession) {
+        setNotifications([]);
+        setNotificationsOpen(false);
+      }
     });
 
     return () => subscription.subscription.unsubscribe();
@@ -88,11 +92,7 @@ export default function Header({
   }, [session, tick]);
 
   useEffect(() => {
-    if (!session) {
-      setNotifications([]);
-      setNotificationsOpen(false);
-      return;
-    }
+    if (!session) return;
 
     const supabase = createClient();
     let active = true;
