@@ -52,6 +52,8 @@ export default function AddFund() {
     } finally { setLoading(false); }
   }, [t]);
 
+  // This effect starts the existing asynchronous request-list load.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
   const visibleRequests = useMemo(() => requests.filter((item) => filter === 'all' || item.status === filter), [requests, filter]);
