@@ -195,7 +195,7 @@ export default function Dashboard() {
           verifiedPro: approvedTasks.length >= 5 && approvalRate >= 90,
           todayEarned: todayEarnings.reduce((total, item) => total + Number(item.amount), 0),
           todayTasks: todayEarnings.length,
-          reviewAmount: pendingTasks.reduce((total, item) => total + Number(item.tasks?.price || 0), 0),
+          reviewAmount: pendingTasks.reduce((total, item) => total + Number(item.tasks?.[0]?.price || 0), 0),
           reviewTasks: pendingTasks.length,
           withdrawn: completedWithdrawals.reduce((total, item) => total + Number(item.amount), 0),
           payoutCount: completedWithdrawals.length
@@ -227,7 +227,7 @@ export default function Dashboard() {
         if (!active) return;
         const approvedCampaignSubmissions = campaignSubmissions.filter((item) => item.status === 'approved');
         const approvedCampaignPayouts = approvedCampaignSubmissions.reduce(
-          (total, item) => total + Number(item.tasks?.price || 0), 0
+          (total, item) => total + Number(item.tasks?.[0]?.price || 0), 0
         );
         const campaignFees = campaignTasks.reduce((total, item) => total + Number(item.fee || 0), 0);
 
