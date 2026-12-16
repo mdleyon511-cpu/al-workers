@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
+import AutoTranslate from '@/components/AutoTranslate';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import ProofReview from '@/components/ProofReview';
@@ -84,7 +85,7 @@ export default function MyTask() {
       const taskIds = taskList.map((item) => item.id);
       if (taskIds.length > 0) {
         const { data: posted, error: postedError } = await supabase.from('submissions')
-          .select('*, tasks(title, price, status), profiles:public_profiles!submissions_worker_fkey(username)')
+          .select('*, tasks(title, price, status, proof_screenshot_instruction, proof_text_instruction), profiles:public_profiles!submissions_worker_fkey(username)')
           .in('task_id', taskIds)
           .order('created_at', { ascending: false });
 
@@ -286,7 +287,7 @@ export default function MyTask() {
                     <div className="p-4 sm:p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h2 className="break-words text-sm font-extrabold leading-5">{sub.tasks?.title || t('taskSubmission')}</h2>
+                          <h2 className="break-words text-sm font-extrabold leading-5">{sub.tasks?.title ? <AutoTranslate text={sub.tasks.title} /> : t('taskSubmission')}</h2>
                           <p className="mt-1.5 text-[11px] text-[var(--al-muted)]">{t('postedBy')} @{sub.tasks?.profiles?.username || t('advertiser')}</p>
                         </div>
                         <StatusBadge status={sub.status} t={t} />
@@ -315,10 +316,10 @@ export default function MyTask() {
                           <div className="rounded-xl border border-[var(--al-border)] p-3">
                             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('taskRequirements')}</p>
                             {sub.tasks?.proof_screenshot_instruction && (
-                              <p className="mt-2 text-xs leading-5"><strong>{t('screenshot')}:</strong> {sub.tasks.proof_screenshot_instruction}</p>
+                              <p className="mt-2 text-xs leading-5"><strong>{t('screenshot')}:</strong> <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /></p>
                             )}
                             {sub.tasks?.proof_text_instruction && (
-                              <p className="mt-2 text-xs leading-5"><strong>{t('text')}:</strong> {sub.tasks.proof_text_instruction}</p>
+                              <p className="mt-2 text-xs leading-5"><strong>{t('text')}:</strong> <AutoTranslate text={sub.tasks.proof_text_instruction} /></p>
                             )}
                           </div>
                         )}
@@ -340,7 +341,7 @@ export default function MyTask() {
                         {sub.status === 'rejected' && (
                           <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/35">
                             <p className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">{t('rejectionFeedback')}</p>
-                            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-rose-800 dark:text-rose-200">{sub.reject_reason || t('noRejectionReason')}</p>
+                            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-rose-800 dark:text-rose-200">{sub.reject_reason ? <AutoTranslate text={sub.reject_reason} /> : t('noRejectionReason')}</p>
                           </div>
                         )}
                         {sub.tasks?.status === 'cancelled' && sub.status === 'on_review' && (

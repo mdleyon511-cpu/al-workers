@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
+import AutoTranslate from '@/components/AutoTranslate';
 import { ensureProfile } from '@/lib/profile';
 import { readSavedTaskIds, toggleSavedTaskId } from '@/lib/saved-tasks';
 import { DEFAULT_TASK_CATEGORY_IDS, loadTaskCategoryIds } from '@/lib/task-categories';
@@ -436,7 +437,7 @@ export default function FindTask() {
                       <Icon path="M4 6h16M4 12h10M4 18h7" className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h2 className="break-words text-sm font-extrabold leading-5">{task.title}</h2>
+                      <h2 className="break-words text-sm font-extrabold leading-5"><AutoTranslate text={task.title} /></h2>
                       <p className="mt-1.5 text-[11px] text-[var(--al-muted)]">{t('postedBy')} @{task.profiles?.username || t('advertiser')}</p>
                     </div>
                     <button type="button" onClick={() => toggleSaved(task.id)} aria-pressed={isSaved}
@@ -485,7 +486,7 @@ export default function FindTask() {
                     <div className="space-y-4">
                       <div>
                         <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('taskInstructions')}</h3>
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{task.details || t('noAdditionalDetails')}</p>
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{task.details ? <AutoTranslate text={task.details} /> : t('noAdditionalDetails')}</p>
                       </div>
 
                       {links.length > 0 && (
@@ -494,7 +495,7 @@ export default function FindTask() {
                           <div className="mt-2 space-y-2">
                             {links.map((link, index) => (
                               <div key={index} className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface)] p-3">
-                                {link.instruction && <p className="mb-2 text-xs font-semibold">{link.instruction}</p>}
+                                {link.instruction && <p className="mb-2 text-xs font-semibold"><AutoTranslate text={link.instruction} /></p>}
                                 <a href={link.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline underline-offset-2 dark:text-blue-400">{link.url}</a>
                               </div>
                             ))}
@@ -505,8 +506,8 @@ export default function FindTask() {
                       <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface)] p-3.5">
                         <h3 className="text-xs font-extrabold">{t('proofRequirements')}</h3>
                         <div className="mt-2 space-y-2 text-xs leading-5 text-[var(--al-muted)]">
-                          {task.proof_screenshot && <p><strong className="text-[var(--al-text)]">{t('screenshot')}:</strong> {task.proof_screenshot_instruction || t('screenshotRequired')}</p>}
-                          {task.proof_text && <p><strong className="text-[var(--al-text)]">{t('text')}:</strong> {task.proof_text_instruction || t('textRequired')}</p>}
+                          {task.proof_screenshot && <p><strong className="text-[var(--al-text)]">{t('screenshot')}:</strong> {task.proof_screenshot_instruction ? <AutoTranslate text={task.proof_screenshot_instruction} /> : t('screenshotRequired')}</p>}
+                          {task.proof_text && <p><strong className="text-[var(--al-text)]">{t('text')}:</strong> {task.proof_text_instruction ? <AutoTranslate text={task.proof_text_instruction} /> : t('textRequired')}</p>}
                           {!task.proof_screenshot && !task.proof_text && <p>{t('noProofType')}</p>}
                         </div>
                       </div>

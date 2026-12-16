@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
+import AutoTranslate from '@/components/AutoTranslate';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile } from '@/lib/profile';
 
@@ -120,7 +121,7 @@ export default function Announcements() {
                     <span className="text-xs text-slate-500 dark:text-slate-400">{t('announcementPublished')} · {new Date(announcement.created_at).toLocaleString()}</span>
                     {index > 0 && <span className="ml-auto text-[11px] font-semibold text-slate-400">#{list.length - index}</span>}
                   </div>
-                  <p className="mt-4 whitespace-pre-wrap text-base leading-7 text-slate-800 dark:text-slate-200">{announcement.message}</p>
+                  <p className="mt-4 whitespace-pre-wrap text-base leading-7 text-slate-800 dark:text-slate-200"><AutoTranslate text={announcement.message} /></p>
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('announcementFeedback')}</span>
                     <div className="flex gap-2">

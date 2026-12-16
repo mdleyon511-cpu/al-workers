@@ -6,6 +6,7 @@ import { useLang } from '@/lib/i18n';
 import { notifyBalanceChanged } from '@/lib/profile';
 import AutoApproveBadge from '@/components/AutoApproveBadge';
 import WorkerQualityBadge from '@/components/WorkerQualityBadge';
+import AutoTranslate from '@/components/AutoTranslate';
 
 type ReviewStatus = 'all' | 'on_review' | 'approved' | 'rejected';
 
@@ -250,7 +251,7 @@ export default function ProofReview({
                 <article key={task.id} className="al-card min-w-0 p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="break-words text-sm font-extrabold">{task.title}</h3>
+                      <h3 className="break-words text-sm font-extrabold"><AutoTranslate text={task.title} /></h3>
                       <p className="mt-1 text-[11px] text-[var(--al-muted)]">{new Date(task.created_at).toLocaleDateString()}</p>
                     </div>
                     <span className={'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ' + (task.status === 'active'
@@ -368,7 +369,7 @@ export default function ProofReview({
                   <div className="p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="break-words text-sm font-extrabold">{sub.tasks?.title || t('taskSubmission')}</h3>
+                        <h3 className="break-words text-sm font-extrabold">{sub.tasks?.title ? <AutoTranslate text={sub.tasks.title} /> : t('taskSubmission')}</h3>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--al-muted)]">
                           <span>@{sub.profiles?.username || 'worker'}</span>
                           <WorkerQualityBadge verified={!!stats?.verified_pro} />
@@ -407,6 +408,13 @@ export default function ProofReview({
                     </div>
 
                     <div className="mt-4 space-y-3">
+                      {(sub.tasks?.proof_screenshot_instruction || sub.tasks?.proof_text_instruction) && (
+                        <div className="rounded-xl border border-[var(--al-border)] p-3">
+                          <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('proofRequirements')}</p>
+                          {sub.tasks?.proof_screenshot_instruction && <p className="mt-2 text-xs leading-5"><strong>{t('screenshot')}:</strong> <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /></p>}
+                          {sub.tasks?.proof_text_instruction && <p className="mt-2 text-xs leading-5"><strong>{t('text')}:</strong> <AutoTranslate text={sub.tasks.proof_text_instruction} /></p>}
+                        </div>
+                      )}
                       {sub.screenshot_url && (
                         <div>
                           <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('screenshotProof')}</p>
@@ -422,7 +430,7 @@ export default function ProofReview({
                       {sub.status === 'rejected' && sub.reject_reason && (
                         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/35">
                           <p className="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 dark:text-rose-300">{t('rejectReason')}</p>
-                          <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-rose-800 dark:text-rose-200">{sub.reject_reason}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-rose-800 dark:text-rose-200"><AutoTranslate text={sub.reject_reason} /></p>
                         </div>
                       )}
                       {sub.tasks?.status === 'cancelled' && pending && (

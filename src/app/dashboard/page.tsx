@@ -7,6 +7,7 @@ import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import WorkerQualityBadge from '@/components/WorkerQualityBadge';
+import AutoTranslate from '@/components/AutoTranslate';
 import { readSavedTaskIds } from '@/lib/saved-tasks';
 import { useWorkMode } from '@/lib/work-mode';
 
@@ -384,8 +385,8 @@ export default function Dashboard() {
               <p className="al-page-eyebrow">{t('dashboardLatestAnnouncement')}</p>
               <span className="text-xs text-[var(--al-muted)]">{announcementDate}</span>
             </div>
-            <h2 className="mt-2 text-base font-extrabold">{announcementTitle}</h2>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]">{announcementSummary.slice(0, 220)}{announcementSummary.length > 220 ? '…' : ''}</p>
+            <h2 className="mt-2 text-base font-extrabold">{announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]"><AutoTranslate text={announcementSummary.slice(0, 220)} />{announcementSummary.length > 220 ? '…' : ''}</p>
             <Link href="/announcements" className="mt-4 inline-flex text-xs font-bold text-blue-600 dark:text-blue-400">{t('announcementViewAll')} →</Link>
           </section>
         )}
@@ -542,7 +543,7 @@ export default function Dashboard() {
                   <Link key={task.id} href="/find-task" className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">↗</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{task.title}</span>
+                      <span className="block truncate text-sm font-bold"><AutoTranslate text={task.title} /></span>
                       <span className="mt-1 block text-[11px] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {t('by')} @{task.profiles?.username || t('advertiser')}</span>
                     </span>
                     <span className="text-right">
@@ -608,8 +609,8 @@ export default function Dashboard() {
             </div>
             {announcement ? (
               <>
-                <h2 className="mt-3 text-lg font-extrabold leading-snug">{announcementTitle}</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]">{announcementSummary.slice(0, 220)}{announcementSummary.length > 220 ? '…' : ''}</p>
+                <h2 className="mt-3 text-lg font-extrabold leading-snug">{announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]"><AutoTranslate text={announcementSummary.slice(0, 220)} />{announcementSummary.length > 220 ? '…' : ''}</p>
               </>
             ) : (
               <div className="mt-5 rounded-xl bg-[var(--al-surface-soft)] p-4 text-sm text-[var(--al-muted)]">{t('noLatestAnnouncement')}</div>

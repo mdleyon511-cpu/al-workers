@@ -1060,3 +1060,17 @@ html.dark .al-account-status-suspended { color: #fda4af; }
     transition: none;
   }
 }
+
+
+@keyframes al-auto-translate-in {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+.al-auto-translate-in {
+  animation: al-auto-translate-in 280ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-auto-translate-in { animation: none; }
+}
