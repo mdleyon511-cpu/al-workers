@@ -52,9 +52,10 @@ export default function AddFund() {
     } finally { setLoading(false); }
   }, [t]);
 
-  // This effect starts the existing asynchronous request-list load.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const loadTask = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(loadTask);
+  }, [load]);
 
   const visibleRequests = useMemo(() => requests.filter((item) => filter === 'all' || item.status === filter), [requests, filter]);
   const estimatedBdt = Math.max(0, Number(amount) || 0) * config.usdtBdtRate;
