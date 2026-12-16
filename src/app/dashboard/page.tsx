@@ -44,6 +44,7 @@ type CampaignSummary = {
 
 type TaskPriceRelation = { price: number | string | null } | TaskPriceRelation[] | null;
 type SubmissionWithTaskPrice = {
+  task_id?: string;
   status: string;
   tasks: TaskPriceRelation;
 };
@@ -147,7 +148,7 @@ export default function Dashboard() {
           campaignTasksResult
         ] = await Promise.all([
           supabase.from('submissions')
-            .select('status, tasks(price)')
+            .select('task_id, status, tasks(price)')
             .eq('worker', user.id),
           supabase.from('withdrawals')
             .select('amount, status')
@@ -162,7 +163,7 @@ export default function Dashboard() {
             .select('id, title, price, workers, filled, category, created_at, poster, profiles:public_profiles!tasks_poster_fkey(username)')
             .eq('status', 'active')
             .order('created_at', { ascending: false })
-            .limit(12),
+            .limit(40),
           supabase.from('announcements')
             .select('id, message, created_at')
             .order('created_at', { ascending: false })
@@ -181,6 +182,12 @@ export default function Dashboard() {
         if (!active) return;
 
         const submissionRows = (submissionsResult.data || []) as SubmissionWithTaskPrice[];
+        const submittedTaskIds = new Set(
+          submissionRows
+            .filter((item) => ['on_review', 'pending', 'approved'].includes(item.status))
+            .map((item) => item.task_id)
+            .filter((taskId): taskId is string => Boolean(taskId))
+        );
         const withdrawalRows = withdrawalsResult.data || [];
         const transactionRows = (transactionsResult.data || []) as DashboardTransaction[];
         const todayKey = localDateKey(new Date());
@@ -216,7 +223,7 @@ export default function Dashboard() {
         setTransactions(transactionRows);
         setRecent(transactionRows.slice(0, 6));
         setRecommended((tasksResult.data || [])
-          .filter((task: any) => task.poster !== user.id && Number(task.workers || 0) > Number(task.filled || 0))
+          .filter((task: any) => task.poster !== user.id && !submittedTaskIds.has(task.id) && Number(task.workers || 0) > Number(task.filled || 0))
           .slice(0, 4) as DashboardTask[]);
         setAnnouncement((announcementResult.data?.[0] || null) as AnnouncementPreview | null);
 
