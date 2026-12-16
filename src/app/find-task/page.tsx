@@ -88,9 +88,12 @@ export default function FindTask() {
   }, []);
 
   useEffect(() => {
-    if (selectedCategory !== 'all' && !activeCategoryIds.includes(selectedCategory)) {
-      setSelectedCategory('all');
-    }
+    const categoryTask = window.setTimeout(() => {
+      if (selectedCategory !== 'all' && !activeCategoryIds.includes(selectedCategory)) {
+        setSelectedCategory('all');
+      }
+    }, 0);
+    return () => window.clearTimeout(categoryTask);
   }, [activeCategoryIds, selectedCategory]);
 
   useEffect(() => {
