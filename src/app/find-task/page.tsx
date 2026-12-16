@@ -475,7 +475,7 @@ export default function FindTask() {
                     </div>
                     <div className="col-span-2">
                       <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                        <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 transition-all" style={{ width: fillPercent + '%' }} />
+                        <div className="al-progress-fill h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-500 to-violet-500 transition-all" style={{ width: fillPercent + '%' }} />
                       </div>
                     </div>
                   </div>
