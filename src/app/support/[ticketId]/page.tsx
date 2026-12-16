@@ -77,7 +77,8 @@ export default function SupportTicketDetail() {
   }, [ticketId, t]);
 
   useEffect(() => {
-    void loadTicket();
+    const loadTask = window.setTimeout(() => { void loadTicket(); }, 0);
+    return () => window.clearTimeout(loadTask);
   }, [loadTicket]);
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {

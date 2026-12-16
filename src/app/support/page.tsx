@@ -72,7 +72,8 @@ export default function Support() {
   }
 
   useEffect(() => {
-    void loadTickets();
+    const loadTask = window.setTimeout(() => { void loadTickets(); }, 0);
+    return () => window.clearTimeout(loadTask);
   }, []);
 
   async function createTicket(event: FormEvent<HTMLFormElement>) {
