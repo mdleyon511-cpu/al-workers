@@ -77,15 +77,6 @@ function buildEarningDays(transactions: DashboardTransaction[], count: 7 | 30, l
 
   return days;
 }
-  id: string;
-  title: string;
-  price: number | string;
-  workers: number;
-  filled: number;
-  category?: string;
-  created_at: string;
-  profiles?: { username?: string } | null;
-};
 
 function categoryKey(category?: string) {
   const keys: Record<string, string> = {

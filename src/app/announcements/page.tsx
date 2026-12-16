@@ -41,7 +41,10 @@ export default function Announcements() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const loadTask = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(loadTask);
+  }, []);
 
   async function vote(id: string, value: 1 | -1) {
     if (!myId || voting) return;
