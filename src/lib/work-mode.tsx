@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 export type WorkMode = 'worker' | 'advertiser';
 
@@ -10,33 +10,47 @@ type WorkModeContextValue = {
 };
 
 const STORAGE_KEY = 'al-workers-work-mode';
+const CHANGE_EVENT = 'al-workers-work-mode-change';
 
 const WorkModeContext = createContext<WorkModeContextValue>({
   mode: 'worker',
   setMode: () => {}
 });
 
-export function WorkModeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<WorkMode>('worker');
+function getStoredMode(): WorkMode {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === 'advertiser'
+      ? 'advertiser'
+      : 'worker';
+  } catch {
+    return 'worker';
+  }
+}
 
-  useEffect(() => {
-    try {
-      const savedMode = window.localStorage.getItem(STORAGE_KEY);
-      if (savedMode === 'worker' || savedMode === 'advertiser') {
-        setModeState(savedMode);
-      }
-    } catch (error) {
-      console.warn('[work-mode] saved preference unavailable:', error);
-    }
-  }, []);
+function subscribeToWorkMode(onChange: () => void) {
+  window.addEventListener(CHANGE_EVENT, onChange);
+  window.addEventListener('storage', onChange);
+
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+export function WorkModeProvider({ children }: { children: React.ReactNode }) {
+  const mode = useSyncExternalStore(
+    subscribeToWorkMode,
+    getStoredMode,
+    () => 'worker'
+  );
 
   function setMode(nextMode: WorkMode) {
-    setModeState(nextMode);
     try {
       window.localStorage.setItem(STORAGE_KEY, nextMode);
     } catch (error) {
       console.warn('[work-mode] could not save preference:', error);
     }
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   }
 
   return (
