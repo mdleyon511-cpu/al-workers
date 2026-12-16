@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import { createClient } from '@/lib/supabase/client';
+import { WorkModeProvider } from '@/lib/work-mode';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -117,20 +118,22 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
-      {!isPublicRoute && <Sidebar open={open} onClose={() => setOpen(false)} />}
+    <WorkModeProvider>
+      <div className="min-h-screen">
+        {!isPublicRoute && <Sidebar open={open} onClose={() => setOpen(false)} />}
 
-      <div className={'flex min-h-screen min-w-0 flex-col ' + (!isPublicRoute ? 'lg:pl-[264px]' : '')}>
-        <Header onMenu={() => setOpen(true)} menuOpen={open} showMenu={!isPublicRoute} />
-        <main className="al-main-content flex-1">
-          <div key={pathname} className="al-page-enter min-h-full">{children}</div>
-        </main>
-        <footer className="al-site-footer">
-          <span className="font-semibold text-[var(--al-text)]">AL Workers</span>
-          <span className="mx-2 text-[var(--al-border)]">•</span>
-          © {new Date().getFullYear()} — Earn with microtasks (USDT, BNB Smart Chain)
-        </footer>
+        <div className={'flex min-h-screen min-w-0 flex-col ' + (!isPublicRoute ? 'lg:pl-[264px]' : '')}>
+          <Header onMenu={() => setOpen(true)} menuOpen={open} showMenu={!isPublicRoute} />
+          <main className="al-main-content flex-1">
+            <div key={pathname} className="al-page-enter min-h-full">{children}</div>
+          </main>
+          <footer className="al-site-footer">
+            <span className="font-semibold text-[var(--al-text)]">AL Workers</span>
+            <span className="mx-2 text-[var(--al-border)]">•</span>
+            © {new Date().getFullYear()} — Earn with microtasks (USDT, BNB Smart Chain)
+          </footer>
+        </div>
       </div>
-    </div>
+    </WorkModeProvider>
   );
 }

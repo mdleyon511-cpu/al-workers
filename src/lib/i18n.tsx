@@ -6,7 +6,7 @@ type Dict = Record<string, string>;
 const en: Dict = {
   dashboard: 'Dashboard', findTask: 'Find Task', myTask: 'My Task', withdraw: 'Withdraw',
   addFund: 'Add Fund', profile: 'Profile', referral: 'Referral', support: 'Support',
-  announcement: 'Announcement', postTask: 'Post Task', rules: 'Rules', adminPanel: 'Admin Panel',
+  announcement: 'Announcement', postTask: 'Post Task', postJob: 'Post a Job', worker: 'Worker', chooseWorkspace: 'Choose workspace', rules: 'Rules', adminPanel: 'Admin Panel',
   logout: 'Logout', balance: 'Balance', loading: 'Loading...', login: 'Login', signup: 'Create Account',
   totalEarned: 'Total Earned', approved: 'Approved', onReview: 'On Review', rejected: 'Rejected',
   totalWithdrawn: 'Total Withdrawn', weeklyEarnings: 'Weekly Earnings (Last 7 Days)',
@@ -627,7 +627,7 @@ const en: Dict = {
 const bn: Dict = {
   dashboard: 'ড্যাশবোর্ড', findTask: 'টাস্ক খুঁজুন', myTask: 'আমার টাস্ক', withdraw: 'উইথড্র',
   addFund: 'অ্যাড ফান্ড', profile: 'প্রোফাইল', referral: 'রেফারেল', support: 'সাপোর্ট',
-  announcement: 'ঘোষণা', postTask: 'টাস্ক দিন', rules: 'নিয়ম', adminPanel: 'অ্যাডমিন প্যানেল',
+  announcement: 'ঘোষণা', postTask: 'টাস্ক দিন', postJob: 'কাজ পোস্ট করুন', worker: 'কর্মী', chooseWorkspace: 'কাজের ধরন বেছে নিন', rules: 'নিয়ম', adminPanel: 'অ্যাডমিন প্যানেল',
   logout: 'লগআউট', balance: 'ব্যালেন্স', loading: 'লোড হচ্ছে...', login: 'লগইন', signup: 'অ্যাকাউন্ট খুলুন',
   totalEarned: 'মোট আয়', approved: 'অ্যাপ্রুভড', onReview: 'রিভিউতে', rejected: 'রিজেক্টেড',
   totalWithdrawn: 'মোট উইথড্র', weeklyEarnings: 'সাপ্তাহিক আয় (শেষ ৭ দিন)',

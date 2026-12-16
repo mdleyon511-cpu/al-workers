@@ -831,3 +831,232 @@ html.dark * {
   .al-balance-pill { display: none; }
   .al-main-content { padding-inline: 11px; }
 }
+
+
+/* Redesign Phase A — role-aware navigation and anchored sidebar controls */
+.al-sidebar-mode-wrap {
+  padding: 12px 15px 10px;
+}
+
+.al-sidebar-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  border: 1px solid var(--al-border);
+  border-radius: 11px;
+  background: var(--al-surface-soft);
+  padding: 3px;
+}
+
+.al-sidebar-mode-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--al-muted);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.al-sidebar-mode-button:hover {
+  color: var(--al-text);
+}
+
+.al-sidebar-mode-button-active {
+  border-color: var(--al-border);
+  background: var(--al-surface);
+  color: var(--al-text);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.al-sidebar-footer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--al-border);
+  background: var(--al-surface);
+  padding: 11px 13px calc(12px + env(safe-area-inset-bottom));
+}
+
+.al-sidebar-preferences {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.al-language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--al-border);
+  border-radius: 10px;
+  background: var(--al-surface-soft);
+  padding: 3px;
+}
+
+.al-language-button {
+  display: inline-flex;
+  min-width: 42px;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--al-muted);
+  font-size: 11px;
+  font-weight: 700;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.al-language-button-active {
+  border-color: var(--al-border);
+  background: var(--al-surface);
+  color: var(--al-text);
+}
+
+.al-sidebar-account-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.al-sidebar-account {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--al-border);
+  border-radius: 11px;
+  padding: 6px 9px;
+  color: var(--al-text);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.al-sidebar-account:hover {
+  border-color: color-mix(in srgb, var(--al-primary) 34%, var(--al-border));
+  background: var(--al-surface-soft);
+}
+
+.al-sidebar-avatar {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(37, 99, 235, 0.16);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.13), rgba(8, 145, 178, 0.13));
+  color: var(--al-primary);
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.al-sidebar-account-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.al-sidebar-username {
+  max-width: 145px;
+  overflow: hidden;
+  color: var(--al-text);
+  font-size: 12px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.al-account-status::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  content: "";
+}
+
+.al-account-status-active {
+  background: rgba(22, 163, 74, 0.10);
+  color: #15803d;
+}
+
+.al-account-status-restricted {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.al-account-status-suspended {
+  background: rgba(225, 29, 72, 0.10);
+  color: #be123c;
+}
+
+html.dark .al-account-status-active { color: #86efac; }
+html.dark .al-account-status-restricted { color: #fcd34d; }
+html.dark .al-account-status-suspended { color: #fda4af; }
+
+.al-sidebar-logout {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
+.al-theme-toggle {
+  width: 38px;
+  height: 38px;
+}
+
+@media (max-width: 1023px) {
+  .al-sidebar-footer {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 380px) {
+  .al-topbar .al-balance-pill {
+    display: inline-flex;
+    gap: 3px;
+    padding-inline: 6px;
+    font-size: 10px;
+  }
+
+  .al-topbar .al-balance-unit {
+    display: inline;
+  }
+
+  .al-topbar .al-header-post {
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .al-sidebar-mode-button,
+  .al-language-button,
+  .al-sidebar-account {
+    transition: none;
+  }
+}

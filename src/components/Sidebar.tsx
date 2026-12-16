@@ -1,18 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { isSuperAdminEmail } from '@/lib/profile';
+import { useWorkMode } from '@/lib/work-mode';
+import ThemeToggle from './ThemeToggle';
 
 const icons: Record<string, string> = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h14V10',
   advertiser: 'M3 4h18v16H3zM7 8h10M7 12h4m-4 4h10',
   find: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35',
   mytask: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
-  wallet: 'M3 7.5A2.5 2.5 0 015.5 5H20v14H5.5A2.5 2.5 0 013 16.5zM3 9h17M16 13h.01',
   withdraw: 'M12 19V5M5 12l7 7 7-7',
   addfund: 'M12 5v14M5 12h14',
   profile: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
@@ -32,11 +33,20 @@ function Icon({ path, className = 'h-5 w-5' }: { path: string; className?: strin
   );
 }
 
+type NavigationItem = {
+  href: string;
+  label: string;
+  icon: string;
+};
+
 export default function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [session, setSession] = useState<any>(null);
   const [profile, setProfile] = useState<any>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const pathname = usePathname();
-  const { t } = useLang();
+  const router = useRouter();
+  const { t, lang, setLang } = useLang();
+  const { mode, setMode } = useWorkMode();
 
   useEffect(() => {
     const supabase = createClient();
@@ -74,7 +84,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('is_admin, admin_permissions')
+          .select('is_admin, admin_permissions, username, status')
           .eq('id', session.user.id)
           .maybeSingle();
 
@@ -95,19 +105,33 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
     isSuperAdminEmail(session?.user?.email) ||
     (!!profile && (profile.is_admin || (Array.isArray(profile.admin_permissions) && profile.admin_permissions.length > 0)));
 
-  const main = [
+  const workerItems: NavigationItem[] = [
     { href: '/dashboard', label: t('dashboard'), icon: icons.dashboard },
     { href: '/find-task', label: t('findTask'), icon: icons.find },
-    { href: '/advertiser', label: t('advertiserDashboard'), icon: icons.advertiser },
     { href: '/my-task', label: t('myTask'), icon: icons.mytask },
-    { href: '/wallet', label: t('wallet'), icon: icons.wallet },
     { href: '/withdraw', label: t('withdraw'), icon: icons.withdraw },
     { href: '/add-fund', label: t('addFund'), icon: icons.addfund },
     { href: '/profile', label: t('profile'), icon: icons.profile },
     { href: '/referral', label: t('referral'), icon: icons.referral },
     { href: '/support', label: t('support'), icon: icons.support },
-    { href: '/announcements', label: t('announcement'), icon: icons.announcement }
+    { href: '/announcements', label: t('announcement'), icon: icons.announcement },
+    { href: '/rules', label: t('rules'), icon: icons.rules }
   ];
+
+  const advertiserItems: NavigationItem[] = [
+    { href: '/advertiser', label: t('advertiserDashboard'), icon: icons.advertiser },
+    { href: '/post-task', label: t('postTask'), icon: icons.posttask },
+    { href: '/my-task', label: t('postedTasks'), icon: icons.mytask },
+    { href: '/add-fund', label: t('addFund'), icon: icons.addfund },
+    { href: '/support', label: t('support'), icon: icons.support },
+    { href: '/announcements', label: t('announcement'), icon: icons.announcement },
+    { href: '/rules', label: t('rules'), icon: icons.rules }
+  ];
+
+  const navigationItems = mode === 'worker' ? workerItems : advertiserItems;
+  if (isAdmin) {
+    navigationItems.push({ href: '/admin', label: t('adminPanel'), icon: icons.admin });
+  }
 
   function isActive(href: string) {
     if (href === '/admin') return pathname === href || pathname.startsWith('/admin/');
@@ -116,6 +140,33 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
 
   const linkClass = (href: string) =>
     'al-sidebar-link' + (isActive(href) ? ' al-sidebar-link-active' : '');
+
+  const fallbackUsername = session?.user?.email?.split('@')[0] || 'user';
+  const username = String(profile?.username || fallbackUsername).replace(/^@/, '');
+  const initials = username.slice(0, 1).toUpperCase() || 'U';
+  const status = profile?.status || 'active';
+  const statusLabel = status === 'restricted'
+    ? t('restricted')
+    : status === 'suspended'
+      ? t('suspended')
+      : t('active');
+
+  async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signOut();
+      if (error) console.error('[Sidebar] logout:', error.message);
+    } catch (error) {
+      console.error('[Sidebar] logout failed:', error);
+    } finally {
+      setLoggingOut(false);
+      onClose();
+      router.replace('/');
+      router.refresh();
+    }
+  }
 
   return (
     <>
@@ -128,7 +179,12 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         />
       )}
 
-      <aside role={open ? 'dialog' : undefined} aria-modal={open ? true : undefined} aria-label={open ? 'Mobile navigation' : undefined} className={'al-app-sidebar transform ' + (open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0')}>
+      <aside
+        role={open ? 'dialog' : undefined}
+        aria-modal={open ? true : undefined}
+        aria-label={open ? 'Mobile navigation' : undefined}
+        className={'al-app-sidebar transform ' + (open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0')}
+      >
         <div className="al-sidebar-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="AL Workers" className="h-10 w-10 rounded-xl object-cover shadow-sm" />
@@ -144,57 +200,96 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         </div>
 
         {session && (
-          <nav id="primary-navigation" aria-label="Main navigation" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3 pt-5">
-            <div className="space-y-1">
-              {main.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onClose}
-                  aria-current={isActive(item.href) ? 'page' : undefined}
-                  className={linkClass(item.href)}
+          <>
+            <div className="al-sidebar-mode-wrap">
+              <div className="al-sidebar-mode-switch" role="group" aria-label={t('chooseWorkspace')}>
+                <button
+                  type="button"
+                  onClick={() => setMode('worker')}
+                  aria-pressed={mode === 'worker'}
+                  className={'al-sidebar-mode-button' + (mode === 'worker' ? ' al-sidebar-mode-button-active' : '')}
                 >
-                  <Icon path={item.icon} className="h-[18px] w-[18px] shrink-0" />
-                  <span className="min-w-0 flex-1">{item.label}</span>
-                  {isActive(item.href) && <span className="h-1.5 w-1.5 rounded-full bg-white/90" />}
-                </Link>
-              ))}
+                  {t('worker')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('advertiser')}
+                  aria-pressed={mode === 'advertiser'}
+                  className={'al-sidebar-mode-button' + (mode === 'advertiser' ? ' al-sidebar-mode-button-active' : '')}
+                >
+                  {t('advertiser')}
+                </button>
+              </div>
             </div>
 
-            <div className="al-sidebar-bottom mt-auto">
-              <Link
-                href="/post-task"
-                onClick={onClose}
-                aria-current={isActive('/post-task') ? 'page' : undefined}
-                className={isActive('/post-task') ? 'al-sidebar-link al-sidebar-link-active' : 'al-sidebar-action'}
-              >
-                <Icon path={icons.posttask} className="h-[18px] w-[18px] shrink-0" />
-                <span>{t('postTask')}</span>
-              </Link>
+            <nav id="primary-navigation" aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
+              <div className="space-y-1">
+                {navigationItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onClose}
+                    aria-current={isActive(item.href) ? 'page' : undefined}
+                    className={linkClass(item.href)}
+                  >
+                    <Icon path={item.icon} className="h-[18px] w-[18px] shrink-0" />
+                    <span className="min-w-0 flex-1">{item.label}</span>
+                    {isActive(item.href) && <span className="h-1.5 w-1.5 rounded-full bg-white/90" />}
+                  </Link>
+                ))}
+              </div>
+            </nav>
 
-              <Link
-                href="/rules"
-                onClick={onClose}
-                aria-current={isActive('/rules') ? 'page' : undefined}
-                className={linkClass('/rules')}
-              >
-                <Icon path={icons.rules} className="h-[18px] w-[18px] shrink-0" />
-                <span>{t('rules')}</span>
-              </Link>
+            <div className="al-sidebar-footer">
+              <div className="al-sidebar-preferences">
+                <div className="al-language-switch" role="group" aria-label={t('language')}>
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    aria-pressed={lang === 'en'}
+                    className={'al-language-button' + (lang === 'en' ? ' al-language-button-active' : '')}
+                  >
+                    EN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('bn')}
+                    aria-pressed={lang === 'bn'}
+                    className={'al-language-button' + (lang === 'bn' ? ' al-language-button-active' : '')}
+                  >
+                    বাংলা
+                  </button>
+                </div>
+                <ThemeToggle />
+              </div>
 
-              {isAdmin && (
-                <Link
-                  href="/admin"
-                  onClick={onClose}
-                  aria-current={isActive('/admin') ? 'page' : undefined}
-                  className={linkClass('/admin')}
-                >
-                  <Icon path={icons.admin} className="h-[18px] w-[18px] shrink-0" />
-                  <span>{t('adminPanel')}</span>
+              <div className="al-sidebar-account-row">
+                <Link href="/profile" onClick={onClose} className="al-sidebar-account">
+                  <span className="al-sidebar-avatar" aria-hidden="true">{initials}</span>
+                  <span className="al-sidebar-account-copy">
+                    <span className="al-sidebar-username">@{username}</span>
+                    <span className={'al-account-status al-account-status-' + status}>{statusLabel}</span>
+                  </span>
                 </Link>
-              )}
+                <button
+                  type="button"
+                  onClick={logout}
+                  disabled={loggingOut}
+                  aria-label={t('logout')}
+                  title={t('logout')}
+                  className="al-icon-button al-sidebar-logout"
+                >
+                  {loggingOut ? (
+                    <span className="al-button-spinner" aria-hidden="true" />
+                  ) : (
+                    <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 17l5-5-5-5M15 12H3m9-8h6a2 2 0 012 2v12a2 2 0 01-2 2h-6" />
+                    </svg>
+                  )}
+                </button>
+              </div>
             </div>
-          </nav>
+          </>
         )}
 
         {!session && <div className="flex-1" />}
