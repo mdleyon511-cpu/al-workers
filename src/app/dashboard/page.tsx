@@ -335,7 +335,7 @@ export default function Dashboard() {
   if (mode === 'advertiser') {
     return (
       <div className="al-enter space-y-6 pb-8">
-        <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#173b83] via-blue-700 to-cyan-700 p-5 text-white shadow-lg sm:p-7">
+        <section className="al-ambient-hero relative overflow-hidden rounded-[22px] p-5 text-white shadow-lg sm:p-7">
           <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10" />
           <div className="pointer-events-none absolute -right-5 -top-12 h-52 w-52 rounded-full border border-white/10" />
           <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
@@ -403,7 +403,7 @@ export default function Dashboard() {
 
   return (
     <div className="al-enter space-y-7">
-      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#173b83] via-blue-700 to-cyan-700 p-5 text-white shadow-lg sm:p-7">
+      <section className="al-ambient-hero relative overflow-hidden rounded-[22px] p-5 text-white shadow-lg sm:p-7">
         <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-5 -top-12 h-52 w-52 rounded-full border border-white/10" />
         <div className="relative grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.92fr)] xl:items-stretch">
@@ -427,21 +427,21 @@ export default function Dashboard() {
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2">
-              <div className="min-w-0 rounded-xl border border-white/15 bg-white/10 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-blue-100/80">{t('today')}</p>
+              <Link href="/my-task" aria-label={t('today')} className="al-glass-stat min-w-0 rounded-xl p-3" data-tone="cyan">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-cyan-100/85">{t('today')}</p>
                 <p className="mt-1 truncate text-lg font-extrabold tabular-nums sm:text-xl">{'$' + stats.todayEarned.toFixed(2)}</p>
                 <p className="mt-0.5 text-[10px] text-blue-100/75">{stats.todayTasks} {t('taskCountLabel')}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-white/15 bg-white/10 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-blue-100/80">{t('onReview')}</p>
+              </Link>
+              <Link href="/my-task" aria-label={t('onReview')} className="al-glass-stat min-w-0 rounded-xl p-3" data-tone="amber">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-amber-100/90">{t('onReview')}</p>
                 <p className="mt-1 truncate text-lg font-extrabold tabular-nums sm:text-xl">{'$' + stats.reviewAmount.toFixed(2)}</p>
                 <p className="mt-0.5 text-[10px] text-blue-100/75">{stats.reviewTasks} {t('taskCountLabel')}</p>
-              </div>
-              <div className="min-w-0 rounded-xl border border-white/15 bg-white/10 p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-blue-100/80">{t('paidOut')}</p>
+              </Link>
+              <Link href="/wallet" aria-label={t('paidOut')} className="al-glass-stat min-w-0 rounded-xl p-3" data-tone="violet">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-violet-100/90">{t('paidOut')}</p>
                 <p className="mt-1 truncate text-lg font-extrabold tabular-nums sm:text-xl">{'$' + stats.withdrawn.toFixed(2)}</p>
                 <p className="mt-0.5 text-[10px] text-blue-100/75">{stats.payoutCount} {t('payoutCountLabel')}</p>
-              </div>
+              </Link>
             </div>
 
             {profile.status === 'restricted' && (
@@ -452,12 +452,16 @@ export default function Dashboard() {
             )}
           </div>
 
-          <div className="flex min-w-0 flex-col rounded-2xl border border-white/15 bg-slate-950/20 p-4 backdrop-blur-sm sm:p-5">
+          <div className="al-chart-panel flex min-w-0 flex-col rounded-2xl border border-white/15 p-4 backdrop-blur-sm sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-100/80">{t('earningsOverview')}</p>
                 <h2 className="mt-1 text-lg font-extrabold">{t('weeklyEarnings')}</h2>
               </div>
+              <span className="al-live-indicator" aria-label="Live chart">
+                <span className="al-live-indicator-dot" aria-hidden="true" />
+                Live
+              </span>
               <div className="inline-flex rounded-lg border border-white/15 bg-white/10 p-1" role="group" aria-label={t('earningsPeriod')}>
                 <button type="button" onClick={() => setPeriod(7)} aria-pressed={period === 7}
                   className={'rounded-md px-2.5 py-1.5 text-[11px] font-bold transition ' + (period === 7 ? 'bg-white text-blue-800 shadow-sm' : 'text-blue-100 hover:bg-white/10')}>
@@ -489,7 +493,18 @@ export default function Dashboard() {
                 {chartArea && <path d={chartArea} fill="url(#alEarningsFill)" />}
                 {chartLine && <polyline points={chartLine} fill="none" stroke="#a5f3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
                 {chartPoints.filter((_, index) => period === 7 || index === 0 || index === 29 || index % 5 === 0).map((point) => (
-                  <circle key={point.x} cx={point.x} cy={point.y} r="3.5" fill="#ffffff" stroke="#0891b2" strokeWidth="2" />
+                  <g key={point.x}>
+                    {point.x === chartPoints[chartPoints.length - 1]?.x && <circle cx={point.x} cy={point.y} r="8" className="al-chart-today-halo" />}
+                    <circle
+                      cx={point.x}
+                      cy={point.y}
+                      r={point.x === chartPoints[chartPoints.length - 1]?.x ? 4.5 : 3.5}
+                      fill="#ffffff"
+                      stroke="#0891b2"
+                      strokeWidth="2"
+                      className={point.x === chartPoints[chartPoints.length - 1]?.x ? 'al-chart-today-point' : undefined}
+                    />
+                  </g>
                 ))}
               </svg>
             </div>
