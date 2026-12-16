@@ -41,7 +41,7 @@ export function WorkModeProvider({ children }: { children: React.ReactNode }) {
   const mode = useSyncExternalStore(
     subscribeToWorkMode,
     getStoredMode,
-    () => 'worker'
+    (): WorkMode => 'worker'
   );
 
   function setMode(nextMode: WorkMode) {
