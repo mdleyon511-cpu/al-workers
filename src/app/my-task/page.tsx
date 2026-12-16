@@ -8,9 +8,15 @@ import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import ProofReview from '@/components/ProofReview';
 import AutoApproveBadge from '@/components/AutoApproveBadge';
+import { useWorkMode } from '@/lib/work-mode';
 
 type SubmissionFilter = 'all' | 'on_review' | 'approved' | 'rejected';
-type MainTab = 'mine' | 'posted';
+
+function relatedTaskPrice(relation: unknown): number {
+  if (Array.isArray(relation)) return relatedTaskPrice(relation[0]);
+  if (relation === null || typeof relation !== 'object' || !('price' in relation)) return 0;
+  return Number((relation as { price?: number | string | null }).price ?? 0);
+}
 
 function Icon({ path, className = 'h-4 w-4' }: { path: string; className?: string }) {
   return (
@@ -24,7 +30,6 @@ export default function MyTask() {
   const [mySubs, setMySubs] = useState<any[]>([]);
   const [postedSubs, setPostedSubs] = useState<any[]>([]);
   const [postedTasks, setPostedTasks] = useState<any[]>([]);
-  const [tab, setTab] = useState<MainTab>('mine');
   const [statusFilter, setStatusFilter] = useState<SubmissionFilter>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -32,6 +37,9 @@ export default function MyTask() {
   const [error, setError] = useState('');
   const [zoom, setZoom] = useState('');
   const { t } = useLang();
+  const { mode } = useWorkMode();
+  const isAdvertiser = mode === 'advertiser';
+  const activeWorkspace = isAdvertiser ? 'posted' : 'mine';
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -61,7 +69,7 @@ export default function MyTask() {
           .eq('worker', profile.id)
           .order('created_at', { ascending: false }),
         supabase.from('tasks')
-          .select('id, title, price, workers, filled, status, created_at')
+          .select('id, title, price, workers, filled, status, created_at, fee')
           .eq('poster', profile.id)
           .order('created_at', { ascending: false })
       ]);
@@ -99,6 +107,19 @@ export default function MyTask() {
     return () => window.clearTimeout(loadTask);
   }, [load]);
 
+  const advertiserStats = useMemo(() => {
+    const approvedPayouts = postedSubs
+      .filter((sub) => sub.status === 'approved')
+      .reduce((total, sub) => total + relatedTaskPrice(sub.tasks), 0);
+    const campaignFees = postedTasks.reduce((total, task) => total + Number(task.fee || 0), 0);
+
+    return {
+      active: postedTasks.filter((task) => task.status === 'active').length,
+      pending: postedSubs.filter((sub) => sub.status === 'on_review').length,
+      spent: approvedPayouts + campaignFees
+    };
+  }, [postedTasks, postedSubs]);
+
   const myCounts = useMemo(() => ({
     all: mySubs.length,
     on_review: mySubs.filter((item) => item.status === 'on_review').length,
@@ -130,14 +151,20 @@ export default function MyTask() {
     <div className="al-enter space-y-6">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="al-page-eyebrow">{t('myTaskEyebrow')}</p>
-          <h1 className="al-page-title mt-1">{t('myTask')}</h1>
-          <p className="al-page-description max-w-2xl">{t('myTaskIntro')}</p>
+          <p className="al-page-eyebrow">{isAdvertiser ? t('advertiserWorkspace') : t('myTaskEyebrow')}</p>
+          <h1 className="al-page-title mt-1">{isAdvertiser ? t('postedTasks') : t('myTask')}</h1>
+          <p className="al-page-description max-w-2xl">{isAdvertiser ? t('managePostedTasksDescription') : t('myTaskIntro')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/find-task" className="al-control al-control-primary min-h-10 rounded-xl px-4 text-xs">
-            {t('browseTasks')} <span aria-hidden="true">→</span>
-          </Link>
+          {isAdvertiser ? (
+            <Link href="/post-task" className="al-control al-control-primary min-h-10 rounded-xl px-4 text-xs">
+              <span aria-hidden="true">+</span> {t('postJob')}
+            </Link>
+          ) : (
+            <Link href="/find-task" className="al-control al-control-primary min-h-10 rounded-xl px-4 text-xs">
+              {t('browseTasks')} <span aria-hidden="true">→</span>
+            </Link>
+          )}
           <button type="button" onClick={() => void load(false)} disabled={refreshing}
             className="al-control min-h-10 rounded-xl px-3 text-xs disabled:opacity-50">
             <Icon path="M20 7v5h-5M4 17v-5h5m-3.1-3.1A7 7 0 0118.4 7L20 12M4 12l1.6 5a7 7 0 0012.5-1.9" />
@@ -154,6 +181,7 @@ export default function MyTask() {
         </div>
       )}
 
+      {!isAdvertiser && (
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           { label: t('totalSubmissions'), value: myCounts.all, tone: 'blue', icon: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' },
@@ -179,25 +207,44 @@ export default function MyTask() {
         ))}
       </section>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap gap-2 border-b border-[var(--al-border)] pb-3">
-          <button type="button" onClick={() => setTab('mine')} aria-pressed={tab === 'mine'}
-            className={'inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-xs font-extrabold transition ' + (tab === 'mine'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'bg-[var(--al-surface)] text-[var(--al-muted)] hover:bg-[var(--al-surface-soft)]')}>
-            {t('yourSubmissions')}
-            <span className={'rounded-full px-2 py-0.5 text-[10px] ' + (tab === 'mine' ? 'bg-white/20 text-white' : 'bg-[var(--al-surface-soft)]')}>{mySubs.length}</span>
-          </button>
-          <button type="button" onClick={() => setTab('posted')} aria-pressed={tab === 'posted'}
-            className={'inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-xs font-extrabold transition ' + (tab === 'posted'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'bg-[var(--al-surface)] text-[var(--al-muted)] hover:bg-[var(--al-surface-soft)]')}>
-            {t('advertiserWorkspace')}
-            <span className={'rounded-full px-2 py-0.5 text-[10px] ' + (tab === 'posted' ? 'bg-white/20 text-white' : 'bg-[var(--al-surface-soft)]')}>{postedTasks.length}</span>
-          </button>
-        </div>
+      )}
 
-        {tab === 'mine' && (
+      {isAdvertiser && (
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <article className="al-card flex items-center gap-3 p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+              <Icon path="M3 4h18v16H3zM7 8h10M7 12h4m-4 4h10" />
+            </span>
+            <span>
+              <span className="block text-[10px] font-semibold text-[var(--al-muted)]">{t('campaignActiveCount')}</span>
+              <span className="mt-0.5 block text-xl font-extrabold tabular-nums">{advertiserStats.active}</span>
+            </span>
+          </article>
+          <article className="al-card flex items-center gap-3 p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+              <Icon path="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </span>
+            <span>
+              <span className="block text-[10px] font-semibold text-[var(--al-muted)]">{t('pendingProofsToReview')}</span>
+              <span className="mt-0.5 block text-xl font-extrabold tabular-nums">{advertiserStats.pending}</span>
+            </span>
+          </article>
+          <article className="al-card flex items-center gap-3 p-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+              <Icon path="M12 2v20m5-16H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+            </span>
+            <span>
+              <span className="block text-[10px] font-semibold text-[var(--al-muted)]">{t('totalSpent')}</span>
+              <span className="mt-0.5 block text-xl font-extrabold tabular-nums">
+                {'$' + advertiserStats.spent.toFixed(2)} <span className="text-[10px]">USDT</span>
+              </span>
+            </span>
+          </article>
+        </section>
+      )}
+
+      <section className="space-y-4">
+        {activeWorkspace === 'mine' && (
           <div className="space-y-4">
             <div className="al-card space-y-3 p-3.5 sm:p-4">
               <div className="relative">
@@ -313,7 +360,7 @@ export default function MyTask() {
           </div>
         )}
 
-        {tab === 'posted' && (
+        {activeWorkspace === 'posted' && (
           postedTasks.length === 0 ? (
             <div className="al-card px-5 py-12 text-center">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
@@ -321,7 +368,7 @@ export default function MyTask() {
               </span>
               <h2 className="mt-4 text-base font-extrabold">{t('noPostedTasksYet')}</h2>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--al-muted)]">{t('noPostedTasksHelp')}</p>
-              <Link href="/post-task" className="al-control al-control-primary mt-4">{t('postTask')}</Link>
+              <Link href="/post-task" className="al-control al-control-primary mt-4"><span aria-hidden="true">+</span> {t('postJob')}</Link>
             </div>
           ) : (
             <ProofReview tasks={postedTasks} subs={postedSubs} onChanged={() => load(false)} />
