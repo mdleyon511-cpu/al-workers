@@ -46,6 +46,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Close the mobile drawer after navigation; this is an intentional UI reset.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
