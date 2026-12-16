@@ -95,7 +95,8 @@ export default function MyTask() {
   }, []);
 
   useEffect(() => {
-    void load(true);
+    const loadTask = window.setTimeout(() => { void load(true); }, 0);
+    return () => window.clearTimeout(loadTask);
   }, [load]);
 
   const myCounts = useMemo(() => ({
