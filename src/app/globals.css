@@ -1074,3 +1074,114 @@ html.dark .al-account-status-suspended { color: #fda4af; }
 @media (prefers-reduced-motion: reduce) {
   .al-auto-translate-in { animation: none; }
 }
+
+/* Ambient glass refresh — AL Workers visual system */
+.al-ambient-hero {
+  isolation:isolate; position:relative; overflow:hidden; border:1px solid rgba(148,163,184,.24);
+  background:
+    radial-gradient(ellipse at 12% 10%,rgba(34,211,238,.25),transparent 34%),
+    radial-gradient(ellipse at 86% 14%,rgba(129,140,248,.24),transparent 36%),
+    radial-gradient(ellipse at 72% 92%,rgba(16,185,129,.16),transparent 32%),
+    radial-gradient(ellipse at 8% 92%,rgba(245,158,11,.12),transparent 30%),
+    linear-gradient(132deg,#0b1224 0%,#14294d 46%,#102b42 100%);
+  box-shadow:0 22px 54px rgba(15,23,42,.18),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.al-ambient-hero::before {
+  position:absolute; inset:-32%; z-index:-1; pointer-events:none; content:"";
+  background:radial-gradient(ellipse at 68% 38%,rgba(99,102,241,.18),transparent 28%),radial-gradient(ellipse at 34% 68%,rgba(6,182,212,.15),transparent 30%);
+  animation:al-ambient-drift 18s ease-in-out infinite alternate;
+}
+.al-ambient-hero::after {
+  position:absolute; inset:0; z-index:-1; border-radius:inherit; content:""; pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.045),transparent 36%,rgba(255,255,255,.025));
+}
+.al-glass-stat {
+  position:relative; display:block; overflow:hidden; border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--al-glass-accent,#22d3ee) 12%,rgba(255,255,255,.10)),rgba(255,255,255,.055));
+  color:#f8fafc; box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 8px 22px rgba(2,6,23,.08);
+  -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+  transition:transform 180ms ease,border-color 180ms ease,background 180ms ease,box-shadow 180ms ease;
+}
+.al-glass-stat::before { position:absolute; inset:0 auto 0 0; width:2px; background:linear-gradient(180deg,var(--al-glass-accent,#22d3ee),transparent); content:""; }
+.al-glass-stat[data-tone="cyan"] { --al-glass-accent:#22d3ee; }
+.al-glass-stat[data-tone="amber"] { --al-glass-accent:#fbbf24; }
+.al-glass-stat[data-tone="violet"] { --al-glass-accent:#a78bfa; }
+.al-glass-stat:hover {
+  transform:translateY(-2px); border-color:color-mix(in srgb,var(--al-glass-accent) 58%,rgba(255,255,255,.18));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--al-glass-accent) 18%,rgba(255,255,255,.13)),rgba(255,255,255,.075));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 12px 26px rgba(2,6,23,.16),0 0 22px color-mix(in srgb,var(--al-glass-accent) 13%,transparent);
+}
+.al-glass-stat:focus-visible { outline:3px solid color-mix(in srgb,var(--al-glass-accent) 65%,white); outline-offset:3px; }
+.al-chart-panel { background:linear-gradient(145deg,rgba(2,6,23,.38),rgba(15,23,42,.24)); box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 32px rgba(2,6,23,.12); }
+.al-live-indicator {
+  display:inline-flex; align-items:center; gap:7px; border:1px solid rgba(52,211,153,.28); border-radius:999px;
+  background:rgba(16,185,129,.12); padding:5px 9px; color:#a7f3d0; font-size:10px; font-weight:800; letter-spacing:.09em; line-height:1; text-transform:uppercase;
+}
+.al-live-indicator-dot {
+  width:6px; height:6px; border-radius:999px; background:#34d399;
+  box-shadow:0 0 0 3px rgba(52,211,153,.12),0 0 12px rgba(52,211,153,.72);
+  animation:al-live-pulse 1.8s ease-in-out infinite;
+}
+.al-chart-today-halo { fill:rgba(103,232,249,.26); transform-box:fill-box; transform-origin:center; animation:al-chart-pulse 2.2s ease-out infinite; }
+.al-chart-today-point { filter:drop-shadow(0 0 4px rgba(103,232,249,.9)); }
+.al-accent-card {
+  position:relative; overflow:hidden;
+  background-image:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--al-card-accent,#3b82f6) 11%,transparent),transparent 62%);
+}
+.al-accent-card::after { position:absolute; inset:0 0 auto; height:2px; background:linear-gradient(90deg,var(--al-card-accent,#3b82f6),transparent 82%); content:""; opacity:.72; pointer-events:none; }
+.al-accent-card[data-tone="blue"] { --al-card-accent:#3b82f6; }
+.al-accent-card[data-tone="cyan"] { --al-card-accent:#06b6d4; }
+.al-accent-card[data-tone="emerald"] { --al-card-accent:#10b981; }
+.al-accent-card[data-tone="amber"] { --al-card-accent:#f59e0b; }
+.al-accent-card[data-tone="violet"] { --al-card-accent:#8b5cf6; }
+.al-accent-card[data-tone="rose"] { --al-card-accent:#f43f5e; }
+.al-progress-fill { transform-origin:left center; animation:al-progress-arrive 520ms cubic-bezier(.2,.7,.25,1) both; box-shadow:0 0 12px rgba(34,211,238,.18); }
+.al-enter .al-card,.al-main-content > .mx-auto > section[class*="rounded-2xl"][class*="border"] {
+  background-image:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--al-accent) 4%,transparent),transparent 58%);
+}
+.al-main-content [class*="rounded-full"][class*="bg-"] {
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 13%,transparent);
+  -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
+}
+.al-main-content button[class*="rounded-full"],.al-main-content a[class*="rounded-full"] {
+  transition:transform 170ms ease,box-shadow 170ms ease,border-color 170ms ease,background-color 170ms ease;
+}
+.al-main-content button[aria-pressed="true"][class*="rounded-full"] {
+  box-shadow:0 5px 14px color-mix(in srgb,var(--al-primary) 18%,transparent),inset 0 1px 0 rgba(255,255,255,.18);
+}
+.al-main-content > .mx-auto { animation:al-page-enter 210ms cubic-bezier(.2,.7,.25,1) both; }
+.al-main-content .al-card { box-shadow:0 5px 18px rgba(15,23,42,.035),inset 0 1px 0 rgba(255,255,255,.40); }
+html.dark .al-main-content .al-card { box-shadow:0 8px 24px rgba(0,0,0,.13),inset 0 1px 0 rgba(255,255,255,.025); }
+.al-main-content button,.al-main-content a[class*="rounded-xl"],.al-main-content select,.al-main-content details > summary {
+  transition:transform 170ms ease,border-color 170ms ease,box-shadow 170ms ease,background-color 170ms ease,color 170ms ease;
+}
+.al-main-content button:active:not(:disabled),.al-main-content a[class*="rounded-xl"]:active { transform:scale(.985); }
+.al-main-content select { transition:border-color 170ms ease,box-shadow 170ms ease,background-color 170ms ease; }
+.al-main-content details[open] > summary { color:var(--al-primary); }
+.al-sidebar-link-active {
+  background:linear-gradient(108deg,#1d4ed8 0%,#0891b2 58%,#6366f1 100%);
+  box-shadow:0 8px 20px rgba(37,99,235,.20),0 0 22px rgba(34,211,238,.10);
+}
+.al-sidebar-link-active:hover {
+  background:linear-gradient(108deg,#1e40af 0%,#0e7490 58%,#4f46e5 100%);
+  box-shadow:0 10px 24px rgba(37,99,235,.24),0 0 24px rgba(34,211,238,.13);
+}
+@keyframes al-ambient-drift { from { transform:translate3d(-1.5%,-1%,0) scale(.98); opacity:.82; } to { transform:translate3d(1.5%,1%,0) scale(1.04); opacity:1; } }
+@keyframes al-live-pulse { 0%,100% { opacity:.82; transform:scale(.92); } 50% { opacity:1; transform:scale(1.08); } }
+@keyframes al-chart-pulse { 0% { opacity:.68; transform:scale(.6); } 80%,100% { opacity:0; transform:scale(1.65); } }
+@keyframes al-progress-arrive { from { transform:scaleX(.94); filter:saturate(.8); } to { transform:scaleX(1); filter:saturate(1); } }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .al-main-content .al-card:hover {
+    border-color:color-mix(in srgb,var(--al-primary) 22%,var(--al-border));
+    box-shadow:0 14px 32px rgba(37,99,235,.075),0 0 0 1px color-mix(in srgb,var(--al-accent) 9%,transparent);
+  }
+  .al-enter .al-accent-card:hover {
+    border-color:color-mix(in srgb,var(--al-card-accent) 32%,var(--al-border));
+    box-shadow:0 13px 28px color-mix(in srgb,var(--al-card-accent) 11%,transparent);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .al-ambient-hero::before,.al-live-indicator-dot,.al-chart-today-halo,.al-progress-fill,.al-main-content > .mx-auto { animation:none !important; }
+  .al-main-content button,.al-main-content a[class*="rounded-xl"],.al-main-content select,.al-main-content details > summary,.al-glass-stat { transition:none !important; }
+  .al-glass-stat:hover,.al-main-content button:active:not(:disabled),.al-main-content a[class*="rounded-xl"]:active { transform:none !important; }
+}
