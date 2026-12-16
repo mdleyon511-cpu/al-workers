@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 
 type Dict = Record<string, string>;
 
@@ -1285,20 +1285,42 @@ const LangCtx = createContext<{ lang: string; setLang: (l: string) => void; t: (
   lang: 'en', setLang: () => {}, t: (k) => k
 });
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState('en');
-  useEffect(() => {
-    const saved = localStorage.getItem('lang');
-    if (saved === 'bn' || saved === 'en') {
-      setLangState(saved);
-      document.documentElement.lang = saved;
-    }
-  }, []);
-  function setLang(l: string) {
-    setLangState(l);
-    localStorage.setItem('lang', l);
-    document.documentElement.lang = l;
+function getSavedLanguage(): string {
+  try {
+    const saved = window.localStorage.getItem('lang');
+    return saved === 'bn' || saved === 'en' ? saved : 'en';
+  } catch {
+    return 'en';
   }
+}
+
+function subscribeToLanguage(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange);
+  window.addEventListener('al-language-change', onStoreChange);
+  return () => {
+    window.removeEventListener('storage', onStoreChange);
+    window.removeEventListener('al-language-change', onStoreChange);
+  };
+}
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const lang = useSyncExternalStore(subscribeToLanguage, getSavedLanguage, () => 'en');
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  function setLang(nextLanguage: string) {
+    const next = nextLanguage === 'bn' ? 'bn' : 'en';
+    try {
+      window.localStorage.setItem('lang', next);
+    } catch (error) {
+      console.warn('[i18n] could not save language preference:', error);
+    }
+    document.documentElement.lang = next;
+    window.dispatchEvent(new Event('al-language-change'));
+  }
+
   const t = (k: string) => dictionaries[lang]?.[k] ?? dictionaries.en[k] ?? k;
   return <LangCtx.Provider value={{ lang, setLang, t }}>{children}</LangCtx.Provider>;
 }

@@ -1,7 +1,5 @@
 'use client';
 
-/* eslint-disable react-hooks/set-state-in-effect -- admin data loading intentionally coordinates asynchronous state updates. */
-
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -179,8 +177,6 @@ export default function Admin() {
     setReady(true);
   }
 
-  // This effect intentionally starts the existing asynchronous admin data load.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load().catch(console.error); }, []);
 
   const allowedTabs = useMemo(() => {
