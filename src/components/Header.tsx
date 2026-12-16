@@ -41,6 +41,7 @@ export default function Header({
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (!nextSession) {
+        setBalance(null);
         setNotifications([]);
         setNotificationsOpen(false);
       }
@@ -56,10 +57,7 @@ export default function Header({
   }, []);
 
   useEffect(() => {
-    if (!session) {
-      setBalance(null);
-      return;
-    }
+    if (!session) return;
 
     const supabase = createClient();
     let active = true;
