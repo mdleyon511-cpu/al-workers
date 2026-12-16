@@ -213,7 +213,7 @@ export default function Profile() {
       </section>
 
       <section aria-label={t('accountOverview')} className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface)] p-4 shadow-sm sm:p-5">
+        <div className="al-accent-card rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface)] p-4 shadow-sm sm:p-5" data-tone="emerald">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-bold text-[var(--al-muted)]">{t('balance')}</p>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-lg text-emerald-600" aria-hidden="true">$</span>
@@ -221,7 +221,7 @@ export default function Profile() {
           <p className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--al-text)]">{balanceLabel}</p>
           <Link href="/wallet" className="mt-2 inline-flex text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">{t('wallet')} →</Link>
         </div>
-        <div className="rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface)] p-4 shadow-sm sm:p-5">
+        <div className="al-accent-card rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface)] p-4 shadow-sm sm:p-5" data-tone="blue">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-bold text-[var(--al-muted)]">{t('completedTasksCount')}</p>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-lg text-blue-600" aria-hidden="true">✓</span>
@@ -229,7 +229,7 @@ export default function Profile() {
           <p className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--al-text)]">{quality.completedTasks}</p>
           <p className="mt-2 text-xs text-[var(--al-muted)]">{t('verifiedPro')}</p>
         </div>
-        <div className="rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface)] p-4 shadow-sm sm:p-5">
+        <div className="al-accent-card rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface)] p-4 shadow-sm sm:p-5" data-tone="violet">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-bold text-[var(--al-muted)]">{t('approvalRate')}</p>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-lg text-violet-600" aria-hidden="true">↗</span>
