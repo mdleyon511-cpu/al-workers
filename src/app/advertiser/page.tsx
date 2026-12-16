@@ -151,7 +151,7 @@ export default function AdvertiserDashboard() {
 
   return (
     <div className="al-enter space-y-7 pb-8">
-      <section className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 text-white shadow-sm sm:p-8">
+      <section className="al-ambient-hero relative overflow-hidden rounded-3xl p-6 text-white shadow-sm sm:p-8">
         <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-blue-600/20 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-2xl">
@@ -181,22 +181,22 @@ export default function AdvertiserDashboard() {
       )}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="al-card p-4">
+        <article className="al-card al-accent-card p-4" data-tone="blue">
           <p className="text-xs font-semibold text-[var(--al-muted)]">{t('campaignTotalCount')}</p>
           <p className="mt-2 text-2xl font-extrabold">{tasks.length}</p>
           <p className="mt-1 text-[10px] text-[var(--al-muted)]">{t('campaignCreatedCount')}</p>
         </article>
-        <article className="al-card p-4">
+        <article className="al-card al-accent-card p-4" data-tone="emerald">
           <p className="text-xs font-semibold text-[var(--al-muted)]">{t('campaignActiveCount')}</p>
           <p className="mt-2 text-2xl font-extrabold">{tasks.filter((item) => item.status === 'active').length}</p>
           <p className="mt-1 text-[10px] text-[var(--al-muted)]">{tasks.filter((item) => item.status === 'paused').length} {t('campaignPausedCount').toLowerCase()}</p>
         </article>
-        <article className="al-card p-4">
+        <article className="al-card al-accent-card p-4" data-tone="cyan">
           <p className="text-xs font-semibold text-[var(--al-muted)]">{t('campaignSlotsFilled')}</p>
           <p className="mt-2 text-2xl font-extrabold">{filledSlots}/{totalSlots}</p>
           <p className="mt-1 text-[10px] text-[var(--al-muted)]">{progress}% {t('campaignOverallProgress').toLowerCase()}</p>
         </article>
-        <article className="al-card p-4">
+        <article className="al-card al-accent-card p-4" data-tone="amber">
           <p className="text-xs font-semibold text-[var(--al-muted)]">{t('campaignPendingReviews')}</p>
           <p className="mt-2 text-2xl font-extrabold">{pending.length}</p>
           <p className="mt-1 text-[10px] text-[var(--al-muted)]">{'$' + pendingValue.toFixed(2)} USDT</p>
@@ -213,7 +213,7 @@ export default function AdvertiserDashboard() {
             <span>{filledSlots}/{totalSlots} · {progress}%</span>
           </div>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500" style={{ width: progress + '%' }} />
+            <div className="al-progress-fill h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-500 to-violet-500" style={{ width: progress + '%' }} />
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-blue-50 p-3 dark:bg-blue-950/30">
             <span className="text-xs font-semibold text-blue-800 dark:text-blue-200">{t('campaignApprovalRate')}</span>
