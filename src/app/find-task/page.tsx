@@ -66,6 +66,7 @@ export default function FindTask() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [savedOnly, setSavedOnly] = useState(false);
   const [submittedTasks, setSubmittedTasks] = useState<Record<string, string>>({});
+  const [submissionNotice, setSubmissionNotice] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [shotFile, setShotFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
@@ -160,28 +161,27 @@ export default function FindTask() {
           (Number(a.workers || 0) - Number(a.filled || 0))
         );
       }
-      setTasks(rows);
-
+      const current: Record<string, string> = {};
       if (user) {
         const { data: mine, error: mineError } = await supabase
           .from('submissions')
           .select('task_id, status')
           .eq('worker', user.id)
-          .in('status', ['on_review', 'approved']);
+          .in('status', ['on_review', 'pending', 'approved']);
 
-        if (mineError) {
-          console.error('[find-task] submission check:', mineError.message);
-        } else if (version === requestVersion.current) {
-          const current: Record<string, string> = {};
-          (mine || []).forEach((item) => { current[item.task_id] = item.status; });
-          setSubmittedTasks(current);
-        }
-      } else {
-        setSubmittedTasks({});
+        if (mineError) throw mineError;
+        (mine || []).forEach((item) => { current[item.task_id] = item.status; });
       }
+
+      if (version !== requestVersion.current) return;
+      setSubmittedTasks(current);
+      setTasks(rows.filter((task) => task.poster !== currentUserId && !current[task.id]));
     } catch (error: any) {
       console.error('[find-task] load failed:', error);
-      if (version === requestVersion.current) setLoadError(error?.message || t('taskLoadError'));
+      if (version === requestVersion.current) {
+        setTasks([]);
+        setLoadError(error?.message || t('taskLoadError'));
+      }
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
@@ -201,10 +201,10 @@ export default function FindTask() {
     };
   }, [preview]);
 
-  const visibleTasks = useMemo(
-    () => savedOnly ? tasks.filter((task) => savedIds.includes(task.id)) : tasks,
-    [tasks, savedOnly, savedIds]
-  );
+  const visibleTasks = useMemo(() => {
+    const available = tasks.filter((task) => task.poster !== myId && !submittedTasks[task.id]);
+    return savedOnly ? available.filter((task) => savedIds.includes(task.id)) : available;
+  }, [tasks, myId, submittedTasks, savedOnly, savedIds]);
 
   function toggleSaved(taskId: string) {
     setSavedIds(toggleSavedTaskId(taskId));
@@ -310,8 +310,11 @@ export default function FindTask() {
         return;
       }
 
-      taskMessage('✅ ' + t('proofSubmitted'));
       setSubmittedTasks((current) => ({ ...current, [task.id]: 'on_review' }));
+      setTasks((current) => current.filter((item) => item.id !== task.id));
+      setSubmissionNotice(true);
+      setOpen(null);
+      setMessages({});
       setShotFile(null);
       setPreview('');
       setTextProof('');
@@ -389,6 +392,13 @@ export default function FindTask() {
           </button>
         </div>
       </section>
+
+      {submissionNotice && (
+        <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-200">
+          <span className="font-semibold">{t('proofSubmitted')}</span>
+          <Link href="/my-task" className="shrink-0 font-extrabold underline underline-offset-2">{t('myTask')} →</Link>
+        </div>
+      )}
 
       {loadError && (
         <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
