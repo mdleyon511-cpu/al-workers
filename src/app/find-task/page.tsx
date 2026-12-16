@@ -105,12 +105,15 @@ export default function FindTask() {
   }, []);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('view') === 'saved') {
-      setSavedOnly(true);
-      setSelectedCategory('all');
-      setSearchTerm('');
-    }
+    const queryTask = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('view') === 'saved') {
+        setSavedOnly(true);
+        setSelectedCategory('all');
+        setSearchTerm('');
+      }
+    }, 0);
+    return () => window.clearTimeout(queryTask);
   }, []);
 
   const load = useCallback(async () => {
