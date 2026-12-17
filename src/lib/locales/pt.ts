@@ -1,7 +1,7 @@
 import en from '../i18n/dictionaries/en';
 
 // Traduções completas da interface em português (Brasil).
-const pt: Partial<typeof en> = {
+const pt: typeof en = {
   dashboard: "Painel",
   findTask: "Encontrar tarefas",
   myTask: "Minhas tarefas",
