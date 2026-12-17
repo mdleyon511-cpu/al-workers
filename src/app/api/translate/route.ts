@@ -6,6 +6,13 @@ const MAX_TEXT_LENGTH = 5000;
 const MAX_TOTAL_LENGTH = 30000;
 const REQUEST_TIMEOUT_MS = 4000;
 
+type TargetLanguage = 'en' | 'bn' | 'hi' | 'es' | 'id' | 'pt' | 'ru';
+const SUPPORTED_LANGUAGES: readonly TargetLanguage[] = ['en', 'bn', 'hi', 'es', 'id', 'pt', 'ru'];
+
+function isTargetLanguage(value: unknown): value is TargetLanguage {
+  return typeof value === 'string' && SUPPORTED_LANGUAGES.includes(value as TargetLanguage);
+}
+
 type ProtectedValue = { token: string; value: string };
 
 function protectValues(text: string): { text: string; values: ProtectedValue[] } {
@@ -27,7 +34,7 @@ function restoreValues(text: string, values: ProtectedValue[]): string | null {
   return restored;
 }
 
-async function translateOne(text: string, targetLang: 'en' | 'bn'): Promise<string> {
+async function translateOne(text: string, targetLang: TargetLanguage): Promise<string> {
   if (!text.trim() || /^https?:\/\/\S+$/i.test(text.trim()) || /^@[A-Za-z0-9_]+$/.test(text.trim())) return text;
   const protectedContent = protectValues(text);
   if (!protectedContent.text.trim()) return text;
@@ -61,7 +68,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ translations: [] }, { status: 400 });
     }
     const input = body as { texts: unknown; targetLang: unknown };
-    if (!Array.isArray(input.texts) || (input.targetLang !== 'en' && input.targetLang !== 'bn')) {
+    if (!Array.isArray(input.texts) || !isTargetLanguage(input.targetLang)) {
       return NextResponse.json({ translations: [] }, { status: 400 });
     }
     if (input.texts.length > MAX_TEXTS || input.texts.some((value) => typeof value !== 'string' || value.length > MAX_TEXT_LENGTH)) {
@@ -73,7 +80,7 @@ export async function POST(request: Request) {
     }
     const translations: string[] = [];
     for (let index = 0; index < texts.length; index += 5) {
-      translations.push(...await Promise.all(texts.slice(index, index + 5).map((text) => translateOne(text, input.targetLang as 'en' | 'bn'))));
+      translations.push(...await Promise.all(texts.slice(index, index + 5).map((text) => translateOne(text, input.targetLang))));
     }
     return NextResponse.json({ translations });
   } catch {
