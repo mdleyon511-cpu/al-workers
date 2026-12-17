@@ -3,8 +3,8 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 import en from './i18n/dictionaries/en';
 import bn from './i18n/dictionaries/bn';
-import pt from './i18n/dictionaries/pt';
-import ru from './i18n/dictionaries/ru';
+import pt from './locales/pt';
+import ru from './locales/ru';
 import hi from './locales/hi';
 import es from './locales/es';
 import id from './locales/id';
