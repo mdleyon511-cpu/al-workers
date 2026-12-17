@@ -8,6 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { isSuperAdminEmail } from '@/lib/profile';
 import { useWorkMode } from '@/lib/work-mode';
 import ThemeToggle from './ThemeToggle';
+import LanguageSelect from './LanguageSelect';
 
 const icons: Record<string, string> = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h14V10',
@@ -45,7 +46,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
   const [loggingOut, setLoggingOut] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { t, lang, setLang } = useLang();
+  const { t } = useLang();
   const { mode, setMode } = useWorkMode();
 
   useEffect(() => {
@@ -241,24 +242,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
 
             <div className="al-sidebar-footer">
               <div className="al-sidebar-preferences">
-                <div className="al-language-switch" role="group" aria-label={t('language')}>
-                  <button
-                    type="button"
-                    onClick={() => setLang('en')}
-                    aria-pressed={lang === 'en'}
-                    className={'al-language-button' + (lang === 'en' ? ' al-language-button-active' : '')}
-                  >
-                    EN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLang('bn')}
-                    aria-pressed={lang === 'bn'}
-                    className={'al-language-button' + (lang === 'bn' ? ' al-language-button-active' : '')}
-                  >
-                    বাংলা
-                  </button>
-                </div>
+                <LanguageSelect className="flex-1" />
                 <ThemeToggle />
               </div>
 
