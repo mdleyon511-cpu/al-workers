@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { useWorkMode } from '@/lib/work-mode';
+import LanguageSelect from './LanguageSelect';
 
 export default function Header({
   onMenu,
@@ -286,6 +287,7 @@ export default function Header({
 
           {!session && (
             <>
+              <LanguageSelect className="w-[116px] sm:w-[142px]" />
               <Link href="/login" className="al-control">{t('login')}</Link>
               <Link href="/signup" className="al-control al-control-primary">{t('signup')}</Link>
             </>
