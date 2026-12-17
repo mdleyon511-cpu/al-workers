@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useLang } from '@/lib/i18n';
+import { useLang, type Lang } from '@/lib/i18n';
 
 type TranslationResult = { key: string; value: string };
 const inFlightTranslations = new Map<string, Promise<string>>();
@@ -16,7 +16,7 @@ function hashText(text: string): string {
   return (hash >>> 0).toString(36) + '-' + text.length.toString(36);
 }
 
-function getCacheKey(targetLang: string, text: string): string {
+function getCacheKey(targetLang: Lang, text: string): string {
   return `${CACHE_PREFIX}:${targetLang}:${hashText(text)}`;
 }
 
@@ -28,7 +28,7 @@ function writeCachedTranslation(key: string, value: string): void {
   try { window.localStorage.setItem(key, value); } catch { /* Storage is optional. */ }
 }
 
-async function requestTranslation(text: string, targetLang: 'en' | 'bn'): Promise<string> {
+async function requestTranslation(text: string, targetLang: Lang): Promise<string> {
   try {
     const response = await fetch('/api/translate', {
       method: 'POST',
@@ -53,7 +53,7 @@ function shouldTranslate(text: string): boolean {
 export function useTranslatedText(sourceText: string | null | undefined): string {
   const text = sourceText ?? '';
   const { lang } = useLang();
-  const targetLang = lang === 'bn' ? 'bn' : 'en';
+  const targetLang: Lang = lang;
   const cacheKey = getCacheKey(targetLang, text);
   const [result, setResult] = useState<TranslationResult>({ key: '', value: '' });
   const cachedValue = shouldTranslate(text) ? readCachedTranslation(cacheKey) : null;
