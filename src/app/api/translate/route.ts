@@ -71,6 +71,7 @@ export async function POST(request: Request) {
     if (!Array.isArray(input.texts) || !isTargetLanguage(input.targetLang)) {
       return NextResponse.json({ translations: [] }, { status: 400 });
     }
+    const targetLang = input.targetLang;
     if (input.texts.length > MAX_TEXTS || input.texts.some((value) => typeof value !== 'string' || value.length > MAX_TEXT_LENGTH)) {
       return NextResponse.json({ translations: input.texts.map((value) => typeof value === 'string' ? value : '') }, { status: 400 });
     }
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
     }
     const translations: string[] = [];
     for (let index = 0; index < texts.length; index += 5) {
-      translations.push(...await Promise.all(texts.slice(index, index + 5).map((text) => translateOne(text, input.targetLang))));
+      translations.push(...await Promise.all(texts.slice(index, index + 5).map((text) => translateOne(text, targetLang))));
     }
     return NextResponse.json({ translations });
   } catch {
