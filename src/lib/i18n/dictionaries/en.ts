@@ -1,7 +1,7 @@
 'use strict';
 import type { Dictionary } from './types';
 
-const en: Dictionary = {
+const en = {
   dashboard: 'Dashboard', findTask: 'Find Task', myTask: 'My Task', withdraw: 'Withdraw',
   addFund: 'Add Fund', profile: 'Profile', referral: 'Referral', support: 'Support',
   announcement: 'Announcement', postTask: 'Post Task', postJob: 'Post a Job', worker: 'Worker', chooseWorkspace: 'Choose workspace', rules: 'Rules', adminPanel: 'Admin Panel',
@@ -672,6 +672,6 @@ const en: Dictionary = {
   campaignRefresh: "Refresh campaigns",
   removeLink: "Remove link",
   campaignOpenSlotValue: 'Value of unfilled slots',
-};
+} satisfies Dictionary;
 
 export default en;

@@ -1,11 +1,19 @@
 'use client';
 
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
-import dictionaries from './i18n/dictionaries';
+import en from './i18n/dictionaries/en';
+import bn from './i18n/dictionaries/bn';
+import pt from './i18n/dictionaries/pt';
+import ru from './i18n/dictionaries/ru';
+import hi from './locales/hi';
+import es from './locales/es';
+import id from './locales/id';
 import { LANGUAGES, isLang, type Lang } from './i18n/config';
 
 export { LANGUAGES };
 export type { Lang };
+
+const dictionaries: Record<Lang, Partial<typeof en>> = { en, bn, hi, es, id, pt, ru };
 
 type LanguageContextValue = {
   lang: Lang;
@@ -55,7 +63,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new Event('al-language-change'));
   }
 
-  const t = (key: string) => dictionaries[lang]?.[key] ?? dictionaries.en[key] ?? key;
+  const t = (key: string) => {
+    const typedKey = key as keyof typeof en;
+    return dictionaries[lang]?.[typedKey] ?? en[typedKey] ?? key;
+  };
+
   return <LangCtx.Provider value={{ lang, setLang, t }}>{children}</LangCtx.Provider>;
 }
 
