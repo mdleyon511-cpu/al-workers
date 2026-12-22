@@ -672,6 +672,16 @@ const bn: Dictionary = {
   campaignRefresh: "Campaign Refresh করুন",
   removeLink: "Link সরান",
   campaignOpenSlotValue: 'অব্যবহৃত Slot-এর Reward',
+  receiverBkashNumber: "রিসিভারের বিকাশ নম্বর",
+  receiverNagadNumber: "রিসিভারের নগদ নম্বর",
+  senderBkashNumber: "প্রেরকের বিকাশ নম্বর",
+  senderNagadNumber: "প্রেরকের নগদ নম্বর",
+  receiverBkashNumberPlaceholder: "আপনার বিকাশ নম্বর লিখুন",
+  receiverNagadNumberPlaceholder: "আপনার নগদ নম্বর লিখুন",
+  senderBkashNumberPlaceholder: "আপনার বিকাশ নম্বর লিখুন",
+  senderNagadNumberPlaceholder: "আপনার নগদ নম্বর লিখুন",
+  minimumTaskReward: "প্রতি কাজের জন্য সর্বনিম্ন পুরস্কার: $0.005 USDT",
+  minimumTaskRewardError: "প্রতি কাজের পুরস্কার কমপক্ষে $0.005 USDT হতে হবে।",
 };
 
 export default bn;

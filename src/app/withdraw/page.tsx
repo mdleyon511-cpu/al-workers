@@ -141,7 +141,7 @@ export default function Withdraw() {
           ) : (
             <div className="space-y-3">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">{t('estimatedPayout')}</p><p className="mt-2 text-2xl font-extrabold text-emerald-800 dark:text-emerald-200">{'৳' + estimatedBdt.toFixed(2)}</p><p className="mt-1 text-[10px] text-emerald-700 dark:text-emerald-300">{t('exchangeRate')}: {'1 USDT = ৳' + config.usdtBdtRate.toFixed(2)}</p></div>
-              <label className="block space-y-1.5 text-xs font-bold"><span>{t('receiverPhone')}</span><input required value={receiverPhone} onChange={(event) => setReceiverPhone(event.target.value)} placeholder={t('receiverPhonePlaceholder')} className="al-field min-h-12 font-mono text-sm" /></label>
+              <label className="block space-y-1.5 text-xs font-bold"><span>{method === 'bkash' ? t('receiverBkashNumber') : t('receiverNagadNumber')}</span><input required value={receiverPhone} onChange={(event) => setReceiverPhone(event.target.value)} placeholder={method === 'bkash' ? t('receiverBkashNumberPlaceholder') : t('receiverNagadNumberPlaceholder')} className="al-field min-h-12 font-mono text-sm" /></label>
             </div>
           )}
           <button type="submit" disabled={busy || !amount || Number(amount) < MIN_WITHDRAW || Number(amount) > balance || (method === 'usdt_bep20' ? !address.trim() : !receiverPhone.trim())} className="al-control al-control-primary min-h-12 w-full rounded-xl text-sm disabled:cursor-not-allowed disabled:opacity-50">{busy ? t('submittingRequest') : t('submitWithdrawRequest')} →</button>

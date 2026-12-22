@@ -768,7 +768,17 @@ const ru: typeof en = {
   campaignChangeFilterHelp: "Попробуйте изменить запрос или фильтр статуса.",
   campaignRefresh: "Обновить кампании",
   removeLink: "Удалить ссылку",
-  campaignOpenSlotValue: "Стоимость незаполненных мест"
+  campaignOpenSlotValue: "Стоимость незаполненных мест",
+  receiverBkashNumber: "Номер bKash получателя",
+  receiverNagadNumber: "Номер Nagad получателя",
+  senderBkashNumber: "Номер bKash отправителя",
+  senderNagadNumber: "Номер Nagad отправителя",
+  receiverBkashNumberPlaceholder: "Введите свой номер bKash",
+  receiverNagadNumberPlaceholder: "Введите свой номер Nagad",
+  senderBkashNumberPlaceholder: "Введите свой номер bKash",
+  senderNagadNumberPlaceholder: "Введите свой номер Nagad",
+  minimumTaskReward: "Минимальное вознаграждение: $0.005 USDT за задание",
+  minimumTaskRewardError: "Оплата за каждое задание должна составлять не менее $0.005 USDT.",
 };
 
 export default ru;

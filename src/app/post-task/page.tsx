@@ -12,6 +12,8 @@ import { DEFAULT_TASK_CATEGORY_IDS, loadTaskCategoryIds } from '@/lib/task-categ
 type CampaignLink = { instruction: string; url: string };
 type WizardStep = 1 | 2 | 3;
 
+const MIN_TASK_REWARD = 0.005;
+
 function Icon({ path, className = 'h-5 w-5' }: { path: string; className?: string }) {
   return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d={path} /></svg>;
 }
@@ -80,6 +82,7 @@ export default function PostTask() {
       const amount = Number(price);
       const count = Number(workers);
       if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(count) || !Number.isInteger(count) || count < 1 || count > 2147483647) return t('campaignBudgetInvalid');
+      if (amount < MIN_TASK_REWARD) return t('minimumTaskRewardError');
       if (!Number.isFinite(total) || total <= 0) return t('campaignBudgetInvalid');
       if (!shot && !textProof) return t('campaignProofRequired');
       if (shot && !shotInstruction.trim()) return t('campaignShotInstructionRequired');
@@ -219,7 +222,7 @@ export default function PostTask() {
           <section className="al-card space-y-5 p-5 sm:p-7">
             <div><p className="al-page-eyebrow">{t('campaignBudget')}</p><h2 className="mt-1 text-xl font-extrabold">{t('campaignStepBudget')}</h2><p className="mt-1 text-sm text-[var(--al-muted)]">{t('campaignStepTwoHelp')}</p></div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-2 text-sm font-bold"><span>{t('price')}</span><div className="relative"><input required type="number" min="0.01" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className={input + ' pr-20'} /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[var(--al-muted)]">USDT / task</span></div></label>
+              <label className="block space-y-2 text-sm font-bold"><span>{t('price')}</span><div className="relative"><input required type="number" min="0.005" step="0.001" value={price} onChange={(event) => setPrice(event.target.value)} className={input + ' pr-20'} /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[var(--al-muted)]">USDT / task</span></div><span className="block text-[10px] font-medium leading-5 text-[var(--al-muted)]">{t('minimumTaskReward')}</span></label>
               <label className="block space-y-2 text-sm font-bold"><span>{t('workers')}</span><input required type="number" min="1" step="1" value={workers} onChange={(event) => setWorkers(event.target.value)} className={input} /></label>
             </div>
 

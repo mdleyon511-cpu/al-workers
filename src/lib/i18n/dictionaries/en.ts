@@ -672,6 +672,17 @@ const en = {
   campaignRefresh: "Refresh campaigns",
   removeLink: "Remove link",
   campaignOpenSlotValue: 'Value of unfilled slots',
+
+  receiverBkashNumber: "Receiver bKash number",
+  receiverNagadNumber: "Receiver Nagad number",
+  senderBkashNumber: "Sender bKash number",
+  senderNagadNumber: "Sender Nagad number",
+  receiverBkashNumberPlaceholder: "Enter your bKash number",
+  receiverNagadNumberPlaceholder: "Enter your Nagad number",
+  senderBkashNumberPlaceholder: "Enter your bKash number",
+  senderNagadNumberPlaceholder: "Enter your Nagad number",
+  minimumTaskReward: "Minimum reward: $0.005 USDT per task",
+  minimumTaskRewardError: "Each task must pay at least $0.005 USDT.",
 } satisfies Dictionary;
 
 export default en;

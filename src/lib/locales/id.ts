@@ -769,6 +769,16 @@ const id: Partial<typeof en> = {
   campaignRefresh: "Segarkan kampanye",
   removeLink: "Hapus tautan",
   campaignOpenSlotValue: "Nilai slot yang tidak terisi",
+  receiverBkashNumber: "Nomor bKash penerima",
+  receiverNagadNumber: "Nomor Nagad penerima",
+  senderBkashNumber: "Nomor bKash pengirim",
+  senderNagadNumber: "Nomor Nagad pengirim",
+  receiverBkashNumberPlaceholder: "Masukkan nomor bKash Anda",
+  receiverNagadNumberPlaceholder: "Masukkan nomor Nagad Anda",
+  senderBkashNumberPlaceholder: "Masukkan nomor bKash Anda",
+  senderNagadNumberPlaceholder: "Masukkan nomor Nagad Anda",
+  minimumTaskReward: "Imbalan minimum: $0.005 USDT per tugas",
+  minimumTaskRewardError: "Setiap tugas harus membayar setidaknya $0.005 USDT.",
 };
 
 export default id;

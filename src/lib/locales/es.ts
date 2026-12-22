@@ -769,6 +769,16 @@ const es: Partial<typeof en> = {
   campaignRefresh: "Actualizar campañas",
   removeLink: "Quitar enlace",
   campaignOpenSlotValue: "Valor de los espacios vacantes",
+  receiverBkashNumber: "Número bKash del destinatario",
+  receiverNagadNumber: "Número Nagad del destinatario",
+  senderBkashNumber: "Número bKash del remitente",
+  senderNagadNumber: "Número Nagad del remitente",
+  receiverBkashNumberPlaceholder: "Ingrese su número bKash",
+  receiverNagadNumberPlaceholder: "Ingrese su número Nagad",
+  senderBkashNumberPlaceholder: "Ingrese su número bKash",
+  senderNagadNumberPlaceholder: "Ingrese su número Nagad",
+  minimumTaskReward: "Recompensa mínima: $0.005 USDT por tarea",
+  minimumTaskRewardError: "Cada tarea debe pagar al menos $0.005 USDT.",
 };
 
 export default es;

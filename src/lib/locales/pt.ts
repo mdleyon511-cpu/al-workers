@@ -768,7 +768,17 @@ const pt: typeof en = {
   campaignChangeFilterHelp: "Tente outra busca ou filtro de status.",
   campaignRefresh: "Atualizar campanhas",
   removeLink: "Remover link",
-  campaignOpenSlotValue: "Valor das vagas não preenchidas"
+  campaignOpenSlotValue: "Valor das vagas não preenchidas",
+  receiverBkashNumber: "Número bKash do destinatário",
+  receiverNagadNumber: "Número Nagad do destinatário",
+  senderBkashNumber: "Número bKash do remetente",
+  senderNagadNumber: "Número Nagad do remetente",
+  receiverBkashNumberPlaceholder: "Digite seu número do bKash",
+  receiverNagadNumberPlaceholder: "Digite seu número do Nagad",
+  senderBkashNumberPlaceholder: "Digite seu número do bKash",
+  senderNagadNumberPlaceholder: "Digite seu número do Nagad",
+  minimumTaskReward: "Recompensa mínima: $0.005 USDT por tarefa",
+  minimumTaskRewardError: "Cada tarefa deve pagar pelo menos $0.005 USDT.",
 };
 
 export default pt;

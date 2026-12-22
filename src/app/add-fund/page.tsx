@@ -156,8 +156,8 @@ export default function AddFund() {
               <input required type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} className="al-field min-h-12 pr-16 text-lg font-extrabold tabular-nums" />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[var(--al-muted)]">USDT</span>
             </div></label>
-            <label className="block space-y-1.5 text-xs font-bold"><span>{method === 'usdt_bep20' ? t('senderWalletAddressOptional') : t('senderPhone')}</span>
-              <input required={method !== 'usdt_bep20'} value={sender} onChange={(event) => setSender(event.target.value)} placeholder={method === 'usdt_bep20' ? t('senderAddressOptional') : t('senderPhonePlaceholder')} className="al-field min-h-12 text-sm" />
+            <label className="block space-y-1.5 text-xs font-bold"><span>{method === 'usdt_bep20' ? t('senderWalletAddressOptional') : method === 'bkash' ? t('senderBkashNumber') : t('senderNagadNumber')}</span>
+              <input required={method !== 'usdt_bep20'} value={sender} onChange={(event) => setSender(event.target.value)} placeholder={method === 'usdt_bep20' ? t('senderAddressOptional') : method === 'bkash' ? t('senderBkashNumberPlaceholder') : t('senderNagadNumberPlaceholder')} className="al-field min-h-12 text-sm" />
             </label>
           </div>
           <label className="block space-y-1.5 text-xs font-bold"><span>{t('trxId')}</span>

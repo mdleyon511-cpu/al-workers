@@ -769,6 +769,16 @@ const hi: Partial<typeof en> = {
   campaignRefresh: "अभियान ताज़ा करें",
   removeLink: "लिंक हटाएँ",
   campaignOpenSlotValue: "न भरे गए स्लॉट का मूल्य",
+  receiverBkashNumber: "प्राप्तकर्ता का bKash नंबर",
+  receiverNagadNumber: "प्राप्तकर्ता का Nagad नंबर",
+  senderBkashNumber: "भेजने वाले का bKash नंबर",
+  senderNagadNumber: "भेजने वाले का Nagad नंबर",
+  receiverBkashNumberPlaceholder: "अपना bKash नंबर दर्ज करें",
+  receiverNagadNumberPlaceholder: "अपना Nagad नंबर दर्ज करें",
+  senderBkashNumberPlaceholder: "अपना bKash नंबर दर्ज करें",
+  senderNagadNumberPlaceholder: "अपना Nagad नंबर दर्ज करें",
+  minimumTaskReward: "प्रति टास्क न्यूनतम इनाम: $0.005 USDT",
+  minimumTaskRewardError: "हर टास्क का इनाम कम से कम $0.005 USDT होना चाहिए।",
 };
 
 export default hi;
