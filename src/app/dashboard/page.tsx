@@ -14,13 +14,6 @@ import { useWorkMode } from '@/lib/work-mode';
 type DashboardTask = {
   id: string;
   title: string;
-  details?: string | null;
-  links?: { instruction?: string; url: string }[] | null;
-  link?: string | null;
-  proof_screenshot?: boolean;
-  proof_text?: boolean;
-  proof_screenshot_instruction?: string | null;
-  proof_text_instruction?: string | null;
   price: number | string;
   workers: number;
   filled: number;
@@ -167,7 +160,7 @@ export default function Dashboard() {
             .order('created_at', { ascending: false })
             .limit(500),
           supabase.from('tasks')
-            .select('id, title, details, links, link, proof_screenshot, proof_text, proof_screenshot_instruction, proof_text_instruction, price, workers, filled, category, created_at, poster, profiles:public_profiles!tasks_poster_fkey(username)')
+            .select('id, title, price, workers, filled, category, created_at, poster, profiles:public_profiles!tasks_poster_fkey(username)')
             .eq('status', 'active')
             .order('created_at', { ascending: false })
             .limit(40),
@@ -568,140 +561,18 @@ export default function Dashboard() {
             <div className="mt-4 divide-y divide-[var(--al-border)]">
               {recommended.map((task) => {
                 const remaining = Math.max(Number(task.workers || 0) - Number(task.filled || 0), 0);
-                const taskLinks = Array.isArray(task.links) && task.links.length > 0
-                  ? task.links
-                  : task.link ? [{ instruction: '', url: task.link }] : [];
                 return (
-                  <article key={task.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-                    <Link href="/find-task" className="flex flex-wrap items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">↗</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-bold"><AutoTranslate text={task.title} /></span>
-                        <span className="mt-1 block text-[11px] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {t('by')} @{task.profiles?.username || t('advertiser')}</span>
-                      </span>
-                      <span className="text-right">
-                        <span className="block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'
-            </div>
-          )}
-        </div>
-
-        <div className="al-card p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="al-page-eyebrow">{t('yourCollection')}</p>
-              <h2 className="mt-1 text-lg font-extrabold tracking-tight">{t('savedTasks')}</h2>
-              <p className="mt-1 text-xs leading-5 text-[var(--al-muted)]">{t('savedTasksDescription')}</p>
-            </div>
-            <span className="flex h-10 min-w-10 items-center justify-center rounded-xl bg-amber-50 px-2 text-sm font-extrabold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{savedCount}</span>
-          </div>
-          <Link href="/find-task?view=saved" className="mt-5 inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-[var(--al-border)] px-3 text-xs font-bold transition hover:bg-[var(--al-surface-soft)]">
-            {t('openSavedTasks')} →
-          </Link>
-        </div>
-      </section>
-
-      <section className="grid gap-4 xl:grid-cols-2">
-        <div className="al-card min-w-0 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="al-page-eyebrow">{t('accountActivity')}</p>
-              <h2 className="mt-1 text-base font-extrabold">{t('recentActivity')}</h2>
-            </div>
-            <Link href="/wallet" className="text-xs font-bold text-blue-600 dark:text-blue-400">{t('wallet')} →</Link>
-          </div>
-          {recent.length === 0 ? (
-            <p className="mt-5 rounded-xl bg-[var(--al-surface-soft)] p-4 text-sm text-[var(--al-muted)]">{t('noRecentActivity')}</p>
-          ) : (
-            <div className="mt-3 divide-y divide-[var(--al-border)]">
-              {recent.map((transaction) => (
-                <div key={transaction.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold capitalize">{String(transaction.type || '').replace(/_/g, ' ')}</span>
-                    <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{new Date(transaction.created_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US')}</span>
-                  </span>
-                  <span className={'shrink-0 text-sm font-extrabold tabular-nums ' + (Number(transaction.amount) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300')}>
-                    {Number(transaction.amount) >= 0 ? '+' : ''}{Number(transaction.amount).toFixed(2)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <article className="al-card flex min-w-0 flex-col overflow-hidden">
-          <div className="h-1 bg-gradient-to-r from-blue-700 via-cyan-500 to-sky-400" />
-          <div className="flex flex-1 flex-col p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="al-page-eyebrow">{t('dashboardLatestAnnouncement')}</p>
-              {announcement && <span className="text-[11px] font-medium text-[var(--al-muted)]">{announcementDate}</span>}
-            </div>
-            {announcement ? (
-              <>
-                <h2 className="mt-3 text-lg font-extrabold leading-snug">{announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]"><AutoTranslate text={announcementSummary.slice(0, 220)} />{announcementSummary.length > 220 ? '…' : ''}</p>
-              </>
-            ) : (
-              <div className="mt-5 rounded-xl bg-[var(--al-surface-soft)] p-4 text-sm text-[var(--al-muted)]">{t('noLatestAnnouncement')}</div>
-            )}
-            <Link href="/announcements" className="mt-auto inline-flex pt-5 text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
-              {t('announcementViewAll')} →
-            </Link>
-          </div>
-        </article>
-      </section>
-
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-4 py-4">
-        <div>
-          <p className="text-sm font-extrabold">{t('needHelpWithTasks')}</p>
-          <p className="mt-1 text-xs text-[var(--al-muted)]">{t('supportCanHelp')}</p>
-        </div>
-        <Link href="/support" className="al-control">{t('contactSupport')} →</Link>
-      </section>
-    </div>
-  );
-}
- + Number(task.price).toFixed(2)}</span>
-                        <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{remaining} {t('slotsLeft')}</span>
-                      </span>
-                    </Link>
-                    {task.details && (
-                      <p className="whitespace-pre-wrap pl-12 text-xs leading-5 text-[var(--al-muted)]">
-                        <AutoTranslate text={task.details} />
-                      </p>
-                    )}
-                    {taskLinks.length > 0 && (
-                      <div className="space-y-1 pl-12">
-                        {taskLinks.map((taskLink, index) => (
-                          <div key={index} className="text-xs">
-                            {taskLink.instruction && (
-                              <p className="whitespace-pre-wrap font-medium text-[var(--al-muted)]">
-                                <AutoTranslate text={taskLink.instruction} />
-                              </p>
-                            )}
-                            <a href={taskLink.url} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-blue-600 underline dark:text-blue-400">
-                              {taskLink.url}
-                            </a>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {(task.proof_screenshot || task.proof_text || task.proof_screenshot_instruction || task.proof_text_instruction) && (
-                      <div className="space-y-1 pl-12 text-xs leading-5 text-[var(--al-muted)]">
-                        {task.proof_screenshot && (
-                          <p className="whitespace-pre-wrap">
-                            <strong>{t('screenshot')}:</strong>{' '}
-                            {task.proof_screenshot_instruction ? <AutoTranslate text={task.proof_screenshot_instruction} /> : t('screenshotRequired')}
-                          </p>
-                        )}
-                        {task.proof_text && (
-                          <p className="whitespace-pre-wrap">
-                            <strong>{t('text')}:</strong>{' '}
-                            {task.proof_text_instruction ? <AutoTranslate text={task.proof_text_instruction} /> : t('textRequired')}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </article>
+                  <Link key={task.id} href="/find-task" className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">↗</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold"><AutoTranslate text={task.title} /></span>
+                      <span className="mt-1 block text-[11px] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {t('by')} @{task.profiles?.username || t('advertiser')}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(task.price).toFixed(2)}</span>
+                      <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{remaining} {t('slotsLeft')}</span>
+                    </span>
+                  </Link>
                 );
               })}
             </div>
