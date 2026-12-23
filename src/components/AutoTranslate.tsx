@@ -14,7 +14,7 @@ type PendingTranslation = {
 
 const inFlightTranslations = new Map<string, Promise<TranslationOutcome>>();
 const queuedTranslations = new Map<string, PendingTranslation>();
-const CACHE_PREFIX = 'al_tr_v2';
+const CACHE_PREFIX = 'al_tr_v3';
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function hashText(text: string): string {
@@ -30,15 +30,23 @@ function getCacheKey(targetLang: Lang, text: string): string {
   return CACHE_PREFIX + ':' + targetLang + ':' + hashText(text);
 }
 
+function isRejectedTranslation(value: string): boolean {
+  const upper = value.toUpperCase();
+  return upper.includes('INVALID SOURCE LANGUAGE') ||
+    upper.includes('MYMEMORY WARNING');
+}
+
 function readCachedTranslation(key: string): string | null {
   try {
-    return window.localStorage.getItem(key);
+    const value = window.localStorage.getItem(key);
+    return value !== null && !isRejectedTranslation(value) ? value : null;
   } catch {
     return null;
   }
 }
 
 function writeCachedTranslation(key: string, value: string): void {
+  if (isRejectedTranslation(value)) return;
   try {
     window.localStorage.setItem(key, value);
   } catch {
@@ -99,7 +107,8 @@ async function flushQueuedTranslations(): Promise<void> {
         batch.forEach((entry, index) => {
           const success = result.ok === true &&
             !failedIndexes.has(index) &&
-            typeof translations[index] === 'string';
+            typeof translations[index] === 'string' &&
+            !isRejectedTranslation(translations[index] as string);
           entry.resolve({
             value: success ? translations[index] as string : entry.text,
             success

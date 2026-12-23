@@ -8,9 +8,10 @@ const MAX_TEXT_LENGTH = 5000;
 const MAX_TOTAL_LENGTH = 30000;
 const PRIMARY_TIMEOUT_MS = 5000;
 const FALLBACK_TIMEOUT_MS = 3500;
-const MYMEMORY_CHUNK_LENGTH = 450;
+const MYMEMORY_CHUNK_LENGTH = 350;
 
 type TargetLanguage = 'en' | 'bn' | 'hi' | 'es' | 'id' | 'pt' | 'ru';
+type DetectedSourceLanguage = 'en' | 'bn' | 'hi' | 'ru';
 type TranslationOutcome = { translation: string; ok: boolean };
 type ProtectedValue = { token: string; value: string };
 
@@ -20,9 +21,16 @@ function isTargetLanguage(value: unknown): value is TargetLanguage {
   return typeof value === 'string' && SUPPORTED_LANGUAGES.includes(value as TargetLanguage);
 }
 
+function detectSourceLanguage(text: string): DetectedSourceLanguage {
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  if (/[\u0400-\u04FF]/.test(text)) return 'ru';
+  return 'en';
+}
+
 function protectValues(text: string): { text: string; values: ProtectedValue[] } {
   const values: ProtectedValue[] = [];
-  const protectedText = text.replace(/https?:\/\/[^\s<>"'\x60]+|@[A-Za-z0-9_]+|\r\n|\r|\n/gi, (value) => {
+  const protectedText = text.replace(/https?:\/\/[^\s<>"'\x60]+|@[A-Za-z0-9_]+/gi, (value) => {
     const token = 'ZXQALKEEP' + values.length + 'TOKENQXZ';
     values.push({ token, value });
     return token;
@@ -112,10 +120,26 @@ function splitForMyMemory(value: string): { leading: string; trailing: string; c
   return { leading, trailing, chunks };
 }
 
-async function translateWithMyMemory(text: string, targetLang: TargetLanguage): Promise<string | null> {
+const MYMEMORY_REJECTED_MESSAGES = [
+  'INVALID SOURCE LANGUAGE',
+  'MYMEMORY WARNING',
+  'QUERY LENGTH LIMIT',
+  'PLEASE SELECT TWO DISTINCT LANGUAGES'
+] as const;
+
+function isMyMemoryErrorMessage(value: string): boolean {
+  const upper = value.toUpperCase();
+  return MYMEMORY_REJECTED_MESSAGES.some((message) => upper.includes(message));
+}
+
+async function translateWithMyMemory(
+  text: string,
+  sourceLang: DetectedSourceLanguage,
+  targetLang: TargetLanguage
+): Promise<string | null> {
   const query = new URLSearchParams({
     q: text,
-    langpair: 'auto|' + targetLang
+    langpair: sourceLang + '|' + targetLang
   });
 
   try {
@@ -131,25 +155,46 @@ async function translateWithMyMemory(text: string, targetLang: TargetLanguage): 
     if (payload === null || typeof payload !== 'object') return null;
 
     const result = payload as {
-      responseStatus?: number;
+      responseStatus?: unknown;
+      responseDetails?: unknown;
       responseData?: { translatedText?: unknown };
     };
-    if (typeof result.responseStatus === 'number' && result.responseStatus >= 400) return null;
-    if (typeof result.responseData?.translatedText !== 'string') return null;
 
-    const translated = decodeHtmlEntities(result.responseData.translatedText);
-    return translated.trim() ? translated : null;
+    // MyMemory can return HTTP 200 with an error encoded in its JSON payload.
+    if (
+      result.responseStatus !== 200 ||
+      typeof result.responseData?.translatedText !== 'string' ||
+      (typeof result.responseDetails === 'string' && isMyMemoryErrorMessage(result.responseDetails))
+    ) {
+      return null;
+    }
+
+    const rawTranslation = result.responseData.translatedText;
+    const translated = decodeHtmlEntities(rawTranslation);
+    if (
+      !translated.trim() ||
+      isMyMemoryErrorMessage(rawTranslation) ||
+      isMyMemoryErrorMessage(translated)
+    ) {
+      return null;
+    }
+
+    return translated;
   } catch {
     return null;
   }
 }
 
-async function translateFallbackLine(line: string, targetLang: TargetLanguage): Promise<string | null> {
+async function translateFallbackLine(
+  line: string,
+  sourceLang: DetectedSourceLanguage,
+  targetLang: TargetLanguage
+): Promise<string | null> {
   const split = splitForMyMemory(line);
   if (split.chunks.length === 0) return line;
 
   const translatedChunks = await Promise.all(
-    split.chunks.map((chunk) => translateWithMyMemory(chunk.text, targetLang))
+    split.chunks.map((chunk) => translateWithMyMemory(chunk.text, sourceLang, targetLang))
   );
 
   if (translatedChunks.some((chunk) => chunk === null)) return null;
@@ -161,16 +206,16 @@ async function translateFallbackLine(line: string, targetLang: TargetLanguage): 
 
 async function translateWithFallback(
   text: string,
-  targetLang: TargetLanguage,
-  lineBreakTokens: Set<string>
+  sourceLang: DetectedSourceLanguage,
+  targetLang: TargetLanguage
 ): Promise<string | null> {
-  const separators = Array.from(lineBreakTokens);
-  if (separators.length === 0) return translateFallbackLine(text, targetLang);
-
-  const parts = text.split(new RegExp('(' + separators.join('|') + ')', 'g'));
+  // Preserve original newline separators and keep every MyMemory query short.
+  const parts = text.split(/(\r\n|\r|\n)/);
   const translatedParts = await Promise.all(parts.map((part) => {
-    if (lineBreakTokens.has(part) || !part.trim()) return Promise.resolve(part);
-    return translateFallbackLine(part, targetLang);
+    if (part === '\r\n' || part === '\r' || part === '\n' || !part.trim()) {
+      return Promise.resolve(part);
+    }
+    return translateFallbackLine(part, sourceLang, targetLang);
   }));
 
   if (translatedParts.some((part) => part === null)) return null;
@@ -186,6 +231,11 @@ async function translateOne(text: string, targetLang: TargetLanguage): Promise<T
     return { translation: text, ok: true };
   }
 
+  const detectedSource = detectSourceLanguage(text);
+  if (detectedSource === targetLang) {
+    return { translation: text, ok: true };
+  }
+
   const protectedContent = protectValues(text);
   if (!protectedContent.text.trim()) return { translation: text, ok: true };
 
@@ -195,15 +245,10 @@ async function translateOne(text: string, targetLang: TargetLanguage): Promise<T
     if (restored !== null) return { translation: restored, ok: true };
   }
 
-  const lineBreakTokens = new Set(
-    protectedContent.values
-      .filter((item) => item.value === '\r\n' || item.value === '\r' || item.value === '\n')
-      .map((item) => item.token)
-  );
   const fallbackTranslation = await translateWithFallback(
     protectedContent.text,
-    targetLang,
-    lineBreakTokens
+    detectedSource,
+    targetLang
   );
 
   if (fallbackTranslation !== null) {
