@@ -303,7 +303,7 @@ export default function MyTask() {
                           {sub.tasks.links.map((taskLink: { instruction?: string; url?: string }, index: number) => (
                             <div key={index} className="rounded-xl border border-[var(--al-border)] p-3">
                               {taskLink.instruction && (
-                                <p className="mb-2 text-xs font-semibold">
+                                <p className="mb-2 whitespace-pre-wrap text-xs font-semibold">
                                   <AutoTranslate text={taskLink.instruction} />
                                 </p>
                               )}
@@ -347,13 +347,13 @@ export default function MyTask() {
                           <div className="rounded-xl border border-[var(--al-border)] p-3">
                             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('taskRequirements')}</p>
                             {(sub.tasks?.proof_screenshot || sub.tasks?.proof_screenshot_instruction) && (
-                              <p className="mt-2 text-xs leading-5">
+                              <p className="mt-2 whitespace-pre-wrap text-xs leading-5">
                                 <strong>{t('screenshot')}:</strong>{' '}
                                 {sub.tasks?.proof_screenshot_instruction ? <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /> : t('screenshotRequired')}
                               </p>
                             )}
                             {(sub.tasks?.proof_text || sub.tasks?.proof_text_instruction) && (
-                              <p className="mt-2 text-xs leading-5">
+                              <p className="mt-2 whitespace-pre-wrap text-xs leading-5">
                                 <strong>{t('text')}:</strong>{' '}
                                 {sub.tasks?.proof_text_instruction ? <AutoTranslate text={sub.tasks.proof_text_instruction} /> : t('textRequired')}
                               </p>

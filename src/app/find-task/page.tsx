@@ -506,7 +506,7 @@ export default function FindTask() {
                           <div className="mt-2 space-y-2">
                             {links.map((link, index) => (
                               <div key={index} className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface)] p-3">
-                                {link.instruction && <p className="mb-2 text-xs font-semibold"><AutoTranslate text={link.instruction} /></p>}
+                                {link.instruction && <p className="mb-2 whitespace-pre-wrap text-xs font-semibold"><AutoTranslate text={link.instruction} /></p>}
                                 <a href={link.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline underline-offset-2 dark:text-blue-400">{link.url}</a>
                               </div>
                             ))}
@@ -517,8 +517,8 @@ export default function FindTask() {
                       <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface)] p-3.5">
                         <h3 className="text-xs font-extrabold">{t('proofRequirements')}</h3>
                         <div className="mt-2 space-y-2 text-xs leading-5 text-[var(--al-muted)]">
-                          {task.proof_screenshot && <p><strong className="text-[var(--al-text)]">{t('screenshot')}:</strong> {task.proof_screenshot_instruction ? <AutoTranslate text={task.proof_screenshot_instruction} /> : t('screenshotRequired')}</p>}
-                          {task.proof_text && <p><strong className="text-[var(--al-text)]">{t('text')}:</strong> {task.proof_text_instruction ? <AutoTranslate text={task.proof_text_instruction} /> : t('textRequired')}</p>}
+                          {task.proof_screenshot && <p className="whitespace-pre-wrap"><strong className="text-[var(--al-text)]">{t('screenshot')}:</strong> {task.proof_screenshot_instruction ? <AutoTranslate text={task.proof_screenshot_instruction} /> : t('screenshotRequired')}</p>}
+                          {task.proof_text && <p className="whitespace-pre-wrap"><strong className="text-[var(--al-text)]">{t('text')}:</strong> {task.proof_text_instruction ? <AutoTranslate text={task.proof_text_instruction} /> : t('textRequired')}</p>}
                           {!task.proof_screenshot && !task.proof_text && <p>{t('noProofType')}</p>}
                         </div>
                       </div>
