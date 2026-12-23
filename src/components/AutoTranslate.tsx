@@ -151,11 +151,7 @@ export function useTranslatedText(sourceText: string | null | undefined): string
   useEffect(() => {
     if (!shouldTranslate(text)) return;
 
-    const cached = readCachedTranslation(cacheKey);
-    if (cached !== null) {
-      setResult({ key: cacheKey, value: cached });
-      return;
-    }
+    if (readCachedTranslation(cacheKey) !== null) return;
 
     let active = true;
     const pending = queueTranslation(text, targetLang, cacheKey);
