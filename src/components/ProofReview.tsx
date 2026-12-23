@@ -263,6 +263,54 @@ export default function ProofReview({
                     </span>
                   </div>
 
+                  {task.details && (
+                    <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-[var(--al-muted)]">
+                      <AutoTranslate text={task.details} />
+                    </p>
+                  )}
+                  {Array.isArray(task.links) && task.links.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {task.links.map((taskLink: { instruction?: string; url?: string }, index: number) => (
+                        <div key={index} className="rounded-xl border border-[var(--al-border)] p-3">
+                          {taskLink.instruction && (
+                            <p className="mb-2 text-xs font-semibold">
+                              <AutoTranslate text={taskLink.instruction} />
+                            </p>
+                          )}
+                          {taskLink.url && (
+                            <a href={taskLink.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
+                              {taskLink.url}
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {(!Array.isArray(task.links) || task.links.length === 0) && task.link && (
+                    <div className="mt-3 rounded-xl border border-[var(--al-border)] p-3">
+                      <a href={task.link} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
+                        {task.link}
+                      </a>
+                    </div>
+                  )}
+                  {(task.proof_screenshot || task.proof_text || task.proof_screenshot_instruction || task.proof_text_instruction) && (
+                    <div className="mt-3 rounded-xl border border-[var(--al-border)] p-3">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('proofRequirements')}</p>
+                      {(task.proof_screenshot || task.proof_screenshot_instruction) && (
+                        <p className="mt-2 text-xs leading-5">
+                          <strong>{t('screenshot')}:</strong>{' '}
+                          {task.proof_screenshot_instruction ? <AutoTranslate text={task.proof_screenshot_instruction} /> : t('screenshotRequired')}
+                        </p>
+                      )}
+                      {(task.proof_text || task.proof_text_instruction) && (
+                        <p className="mt-2 text-xs leading-5">
+                          <strong>{t('text')}:</strong>{' '}
+                          {task.proof_text_instruction ? <AutoTranslate text={task.proof_text_instruction} /> : t('textRequired')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[var(--al-surface-soft)] p-3">
                     <div>
                       <p className="text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</p>
@@ -408,11 +456,51 @@ export default function ProofReview({
                     </div>
 
                     <div className="mt-4 space-y-3">
-                      {(sub.tasks?.proof_screenshot_instruction || sub.tasks?.proof_text_instruction) && (
+                      {sub.tasks?.details && (
+                        <p className="whitespace-pre-wrap text-xs leading-5 text-[var(--al-muted)]">
+                          <AutoTranslate text={sub.tasks.details} />
+                        </p>
+                      )}
+                      {Array.isArray(sub.tasks?.links) && sub.tasks.links.length > 0 && (
+                        <div className="space-y-2">
+                          {sub.tasks.links.map((taskLink: { instruction?: string; url?: string }, index: number) => (
+                            <div key={index} className="rounded-xl border border-[var(--al-border)] p-3">
+                              {taskLink.instruction && (
+                                <p className="mb-2 text-xs font-semibold">
+                                  <AutoTranslate text={taskLink.instruction} />
+                                </p>
+                              )}
+                              {taskLink.url && (
+                                <a href={taskLink.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
+                                  {taskLink.url}
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {(!Array.isArray(sub.tasks?.links) || sub.tasks.links.length === 0) && sub.tasks?.link && (
+                        <div className="rounded-xl border border-[var(--al-border)] p-3">
+                          <a href={sub.tasks.link} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
+                            {sub.tasks.link}
+                          </a>
+                        </div>
+                      )}
+                      {(sub.tasks?.proof_screenshot || sub.tasks?.proof_text || sub.tasks?.proof_screenshot_instruction || sub.tasks?.proof_text_instruction) && (
                         <div className="rounded-xl border border-[var(--al-border)] p-3">
                           <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('proofRequirements')}</p>
-                          {sub.tasks?.proof_screenshot_instruction && <p className="mt-2 text-xs leading-5"><strong>{t('screenshot')}:</strong> <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /></p>}
-                          {sub.tasks?.proof_text_instruction && <p className="mt-2 text-xs leading-5"><strong>{t('text')}:</strong> <AutoTranslate text={sub.tasks.proof_text_instruction} /></p>}
+                          {(sub.tasks?.proof_screenshot || sub.tasks?.proof_screenshot_instruction) && (
+                            <p className="mt-2 text-xs leading-5">
+                              <strong>{t('screenshot')}:</strong>{' '}
+                              {sub.tasks?.proof_screenshot_instruction ? <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /> : t('screenshotRequired')}
+                            </p>
+                          )}
+                          {(sub.tasks?.proof_text || sub.tasks?.proof_text_instruction) && (
+                            <p className="mt-2 text-xs leading-5">
+                              <strong>{t('text')}:</strong>{' '}
+                              {sub.tasks?.proof_text_instruction ? <AutoTranslate text={sub.tasks.proof_text_instruction} /> : t('textRequired')}
+                            </p>
+                          )}
                         </div>
                       )}
                       {sub.screenshot_url && (

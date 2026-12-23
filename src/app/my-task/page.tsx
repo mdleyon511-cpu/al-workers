@@ -66,11 +66,11 @@ export default function MyTask() {
 
       const [mineResult, tasksResult] = await Promise.all([
         supabase.from('submissions')
-          .select('*, tasks(id, title, price, poster, status, created_at, proof_screenshot_instruction, proof_text_instruction, profiles:public_profiles!tasks_poster_fkey(username))')
+          .select('*, tasks(id, title, details, links, link, price, poster, status, created_at, proof_screenshot, proof_text, proof_screenshot_instruction, proof_text_instruction, profiles:public_profiles!tasks_poster_fkey(username))')
           .eq('worker', profile.id)
           .order('created_at', { ascending: false }),
         supabase.from('tasks')
-          .select('id, title, price, workers, filled, status, created_at, fee')
+          .select('id, title, details, links, link, price, workers, filled, status, created_at, fee, proof_screenshot, proof_text, proof_screenshot_instruction, proof_text_instruction')
           .eq('poster', profile.id)
           .order('created_at', { ascending: false })
       ]);
@@ -85,7 +85,7 @@ export default function MyTask() {
       const taskIds = taskList.map((item) => item.id);
       if (taskIds.length > 0) {
         const { data: posted, error: postedError } = await supabase.from('submissions')
-          .select('*, tasks(title, price, status, proof_screenshot_instruction, proof_text_instruction), profiles:public_profiles!submissions_worker_fkey(username)')
+          .select('*, tasks(title, details, links, link, price, status, proof_screenshot, proof_text, proof_screenshot_instruction, proof_text_instruction), profiles:public_profiles!submissions_worker_fkey(username)')
           .in('task_id', taskIds)
           .order('created_at', { ascending: false });
 
@@ -293,6 +293,37 @@ export default function MyTask() {
                         <StatusBadge status={sub.status} t={t} />
                       </div>
 
+                      {sub.tasks?.details && (
+                        <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-[var(--al-muted)]">
+                          <AutoTranslate text={sub.tasks.details} />
+                        </p>
+                      )}
+                      {Array.isArray(sub.tasks?.links) && sub.tasks.links.length > 0 && (
+                        <div className="mt-3 space-y-2">
+                          {sub.tasks.links.map((taskLink: { instruction?: string; url?: string }, index: number) => (
+                            <div key={index} className="rounded-xl border border-[var(--al-border)] p-3">
+                              {taskLink.instruction && (
+                                <p className="mb-2 text-xs font-semibold">
+                                  <AutoTranslate text={taskLink.instruction} />
+                                </p>
+                              )}
+                              {taskLink.url && (
+                                <a href={taskLink.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
+                                  {taskLink.url}
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {!Array.isArray(sub.tasks?.links) && sub.tasks?.link && (
+                        <div className="mt-3 rounded-xl border border-[var(--al-border)] p-3">
+                          <a href={sub.tasks.link} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
+                            {sub.tasks.link}
+                          </a>
+                        </div>
+                      )}
+
                       <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[var(--al-surface-soft)] p-3">
                         <div>
                           <p className="text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</p>
@@ -312,14 +343,20 @@ export default function MyTask() {
                       )}
 
                       <div className="mt-4 space-y-3">
-                        {(sub.tasks?.proof_screenshot_instruction || sub.tasks?.proof_text_instruction) && (
+                        {(sub.tasks?.proof_screenshot || sub.tasks?.proof_text || sub.tasks?.proof_screenshot_instruction || sub.tasks?.proof_text_instruction) && (
                           <div className="rounded-xl border border-[var(--al-border)] p-3">
                             <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('taskRequirements')}</p>
-                            {sub.tasks?.proof_screenshot_instruction && (
-                              <p className="mt-2 text-xs leading-5"><strong>{t('screenshot')}:</strong> <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /></p>
+                            {(sub.tasks?.proof_screenshot || sub.tasks?.proof_screenshot_instruction) && (
+                              <p className="mt-2 text-xs leading-5">
+                                <strong>{t('screenshot')}:</strong>{' '}
+                                {sub.tasks?.proof_screenshot_instruction ? <AutoTranslate text={sub.tasks.proof_screenshot_instruction} /> : t('screenshotRequired')}
+                              </p>
                             )}
-                            {sub.tasks?.proof_text_instruction && (
-                              <p className="mt-2 text-xs leading-5"><strong>{t('text')}:</strong> <AutoTranslate text={sub.tasks.proof_text_instruction} /></p>
+                            {(sub.tasks?.proof_text || sub.tasks?.proof_text_instruction) && (
+                              <p className="mt-2 text-xs leading-5">
+                                <strong>{t('text')}:</strong>{' '}
+                                {sub.tasks?.proof_text_instruction ? <AutoTranslate text={sub.tasks.proof_text_instruction} /> : t('textRequired')}
+                              </p>
                             )}
                           </div>
                         )}
