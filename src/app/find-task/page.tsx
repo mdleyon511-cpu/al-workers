@@ -29,6 +29,14 @@ type Task = {
   profiles?: { username?: string } | null;
 };
 
+const ALLOWED_PROOF_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const PROOF_FILE_EXTENSION: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
+};
+
 const categories = [
   { value: 'all', key: 'allCategories' },
   { value: 'youtube', key: 'categoryYoutube' },
@@ -224,7 +232,7 @@ export default function FindTask() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
+    if (!ALLOWED_PROOF_MIME_TYPES.has(file.type)) {
       setMessages((current) => ({ ...current, [open || 'form']: '❌ ' + t('invalidFile') }));
       event.target.value = '';
       return;
@@ -252,10 +260,12 @@ export default function FindTask() {
         return '';
       }
 
-      const safeName = shotFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const path = 'proofs/' + user.id + '/' + Date.now() + '-' + safeName;
+      const safeBaseName = shotFile.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'screenshot';
+      const extension = PROOF_FILE_EXTENSION[shotFile.type];
+      const path = user.id + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeBaseName + '.' + extension;
       const { error } = await supabase.storage.from('proofs').upload(path, shotFile, {
         cacheControl: '3600',
+        contentType: shotFile.type,
         upsert: false
       });
 
@@ -264,8 +274,8 @@ export default function FindTask() {
         return '';
       }
 
-      const { data } = supabase.storage.from('proofs').getPublicUrl(path);
-      return data.publicUrl;
+      // Store only the Storage object path. The preview/review UI creates short-lived signed URLs.
+      return path;
     } finally {
       setUploading(false);
     }
@@ -293,16 +303,16 @@ export default function FindTask() {
     }
 
     try {
-      let screenshotUrl = '';
+      let screenshotPath = '';
       if (task.proof_screenshot) {
-        screenshotUrl = await uploadScreenshot();
-        if (!screenshotUrl) return;
+        screenshotPath = await uploadScreenshot();
+        if (!screenshotPath) return;
       }
 
       const supabase = createClient();
       const { error } = await supabase.rpc('submit_task', {
         p_task: task.id,
-        p_screenshot: screenshotUrl,
+        p_screenshot: screenshotPath,
         p_text: textProof
       });
 
@@ -538,7 +548,7 @@ export default function FindTask() {
                               <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--al-border)] bg-[var(--al-surface)] px-3 py-3 text-xs font-bold text-[var(--al-muted)] transition hover:border-blue-400 hover:text-blue-600">
                                 <Icon path="M4 16.5V19a2 2 0 002 2h12a2 2 0 002-2v-2.5M12 15V3m-5 5 5-5 5 5" />
                                 {shotFile ? shotFile.name : t('chooseScreenshot')}
-                                <input key={fileInputKey} type="file" accept="image/*" className="sr-only" onChange={pickFile} />
+                                <input key={fileInputKey} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={pickFile} />
                               </label>
                               <p className="text-[10px] text-[var(--al-muted)]">{t('imageFileLimit')}</p>
                               {preview && <img src={preview} alt={t('screenshotPreview')} className="h-28 w-28 rounded-xl border border-[var(--al-border)] object-cover" />}

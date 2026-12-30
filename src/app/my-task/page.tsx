@@ -8,6 +8,7 @@ import AutoTranslate from '@/components/AutoTranslate';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import ProofReview from '@/components/ProofReview';
+import AuthorizedProofImage from '@/components/AuthorizedProofImage';
 import AutoApproveBadge from '@/components/AutoApproveBadge';
 import { useWorkMode } from '@/lib/work-mode';
 
@@ -364,9 +365,7 @@ export default function MyTask() {
                         {sub.screenshot_url && (
                           <div>
                             <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('yourScreenshotProof')}</p>
-                            <button type="button" onClick={() => setZoom(sub.screenshot_url)} className="group block overflow-hidden rounded-xl border border-[var(--al-border)]">
-                              <img src={sub.screenshot_url} alt={t('screenshotProof')} className="h-36 w-full max-w-[240px] object-cover transition duration-200 group-hover:scale-[1.03]" />
-                            </button>
+                            <AuthorizedProofImage value={sub.screenshot_url} onZoom={setZoom} label={t('screenshotProof')} />
                           </div>
                         )}
                         {sub.text_proof && (

@@ -7,6 +7,7 @@ import { notifyBalanceChanged } from '@/lib/profile';
 import AutoApproveBadge from '@/components/AutoApproveBadge';
 import WorkerQualityBadge from '@/components/WorkerQualityBadge';
 import AutoTranslate from '@/components/AutoTranslate';
+import AuthorizedProofImage from '@/components/AuthorizedProofImage';
 
 type ReviewStatus = 'all' | 'on_review' | 'approved' | 'rejected';
 
@@ -506,7 +507,7 @@ export default function ProofReview({
                       {sub.screenshot_url && (
                         <div>
                           <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{t('screenshotProof')}</p>
-                          <ProofImage url={sub.screenshot_url} onZoom={setZoom} label={t('viewFullSize')} />
+                          <AuthorizedProofImage value={sub.screenshot_url} onZoom={setZoom} label={t('viewFullSize')} />
                         </div>
                       )}
                       {sub.text_proof && (
@@ -615,22 +616,3 @@ export default function ProofReview({
   );
 }
 
-function ProofImage({ url, onZoom, label }: { url: string; onZoom: (url: string) => void; label: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!url) return null;
-
-  if (failed) {
-    return (
-      <a href={url} target="_blank" rel="noopener noreferrer" className="break-all text-xs font-bold text-blue-600 underline dark:text-blue-400">
-        {url}
-      </a>
-    );
-  }
-
-  return (
-    <button type="button" onClick={() => onZoom(url)} className="group block overflow-hidden rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] text-left">
-      <img src={url} alt="proof" onError={() => setFailed(true)} className="h-36 w-full max-w-[240px] cursor-zoom-in object-cover transition duration-200 group-hover:scale-[1.03]" />
-      <span className="block px-3 py-2 text-[10px] font-bold text-[var(--al-muted)]">{label}</span>
-    </button>
-  );
-}
