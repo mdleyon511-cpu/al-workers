@@ -101,3 +101,18 @@ project before declaring the release fully verified.
 - Task escrow, the 10% platform fee, profile balance locking, and transaction ledger behavior remain unchanged.
 - For an existing production database, apply `supabase/migration-13-reward-floor-and-legacy-overload.sql` after the private-proof migration. The matching timestamped Supabase CLI migration is stored under `supabase/migrations/`.
 - Fresh-install SQL (`schema.sql` and `master-fix.sql`) includes the same ten-argument function and removes the obsolete overload. Do not rerun a full setup SQL file on a populated production database.
+
+## Phase 3 — Wallet, payment and financial ledger security
+
+Apply these migrations in order to an existing database (do not rerun a full setup SQL on a populated project):
+
+1. `supabase/migrations/20261231104055_wallet_ledger_base.sql`
+2. `supabase/migrations/20261231104058_wallet_financial_rpcs.sql`
+3. `supabase/migrations/20261231104126_wallet_security_lockdown.sql`
+4. `supabase/migrations/20261231104202_wallet_financial_rpc_repair.sql`
+
+The rollout adds request idempotency, a balanced two-line immutable USDT ledger, row-locked deposit/withdrawal/refund processing, authenticated-only financial RPCs, private financial reads, and removal of direct client financial write/TRUNCATE privileges. The wallet minimum withdrawal (2 USDT), 0.02 USDT task floor, 10% task fee, welcome/referral bonuses, exchange rate and current payment-method enablement are preserved.
+
+Deposit review remains manual; no blockchain provider is configured. Withdrawal completion requires an actual settlement reference entered by an authorized reviewer after independent payment verification. Hash syntax validation is not blockchain confirmation.
+
+Read-only catalog/grant/ledger verification is in `supabase/tests/wallet_payment_security.sql`. Never test production by creating a real payment or changing a real user's balance.
