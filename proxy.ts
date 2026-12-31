@@ -17,6 +17,13 @@ const PROTECTED = [
   '/reset-password'
 ];
 
+const NO_INDEX_PATHS = [...PROTECTED, '/login', '/signup', '/forgot-password'];
+const NO_INDEX_HEADER = 'noindex, nofollow, noarchive';
+
+function matchesPath(pathname: string, root: string): boolean {
+  return pathname === root || pathname.startsWith(root + '/');
+}
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
@@ -40,16 +47,23 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  const isProtected = PROTECTED.some((protectedPath) =>
-    path === protectedPath || path.startsWith(protectedPath + '/')
-  );
+  const isProtected = PROTECTED.some((protectedPath) => matchesPath(path, protectedPath));
+  const shouldNoIndex = NO_INDEX_PATHS.some((privatePath) => matchesPath(path, privatePath));
 
   if (!user && isProtected) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    const redirect = NextResponse.redirect(new URL('/login', request.url));
+    redirect.headers.set('X-Robots-Tag', NO_INDEX_HEADER);
+    return redirect;
   }
 
   if (user && (path === '/login' || path === '/signup')) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    const redirect = NextResponse.redirect(new URL('/dashboard', request.url));
+    redirect.headers.set('X-Robots-Tag', NO_INDEX_HEADER);
+    return redirect;
+  }
+
+  if (shouldNoIndex) {
+    response.headers.set('X-Robots-Tag', NO_INDEX_HEADER);
   }
 
   return response;
