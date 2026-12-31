@@ -520,7 +520,7 @@ returns text
 language plpgsql
 immutable
 set search_path = pg_catalog
-as $
+as $$
 declare
   v_path text;
 begin
@@ -542,7 +542,7 @@ begin
 
   return v_path;
 end;
-$;
+$$;
 
 revoke all on function public.proof_object_path(text) from public, anon;
 grant execute on function public.proof_object_path(text) to authenticated;
