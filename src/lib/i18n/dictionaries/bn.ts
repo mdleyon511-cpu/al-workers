@@ -680,8 +680,8 @@ const bn: Dictionary = {
   receiverNagadNumberPlaceholder: "আপনার নগদ নম্বর লিখুন",
   senderBkashNumberPlaceholder: "আপনার বিকাশ নম্বর লিখুন",
   senderNagadNumberPlaceholder: "আপনার নগদ নম্বর লিখুন",
-  minimumTaskReward: "প্রতি কাজের জন্য সর্বনিম্ন পুরস্কার: $0.005 USDT",
-  minimumTaskRewardError: "প্রতি কাজের পুরস্কার কমপক্ষে $0.005 USDT হতে হবে।",
+  minimumTaskReward: "প্রতি কাজের জন্য সর্বনিম্ন পুরস্কার: $0.02 USDT",
+  minimumTaskRewardError: "প্রতি কাজের পুরস্কার কমপক্ষে $0.02 USDT হতে হবে।",
 };
 
 export default bn;
