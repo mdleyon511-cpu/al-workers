@@ -805,6 +805,10 @@ const hi: Partial<typeof en> = {
   walletDeleteError: "सहेजा गया वॉलेट पता हटाया नहीं जा सका।",
   savingDefaultAddress: "सहेजा जा रहा है...",
   usingSavedAddress: "यह निकासी ऊपर दिखाए गए सहेजे गए डिफ़ॉल्ट पते का उपयोग करेगी।",
+  choosePaymentMethod: "फंड जोड़ने का तरीका चुनें।",
+  mobilePayment: "मोबाइल भुगतान",
+  selected: "चुना गया",
+  selectMethod: "तरीका चुनें",
 };
 
 export default hi;

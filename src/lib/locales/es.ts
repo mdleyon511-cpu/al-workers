@@ -805,6 +805,10 @@ const es: Partial<typeof en> = {
   walletDeleteError: "No se pudo eliminar la dirección guardada.",
   savingDefaultAddress: "Guardando...",
   usingSavedAddress: "Esta retirada usará la dirección predeterminada guardada arriba.",
+  choosePaymentMethod: "Elige cómo quieres añadir fondos.",
+  mobilePayment: "Pago móvil",
+  selected: "Seleccionado",
+  selectMethod: "Elegir método",
 };
 
 export default es;

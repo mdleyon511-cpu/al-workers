@@ -709,6 +709,10 @@ const en = {
   walletDeleteError: "Could not delete the saved wallet address.",
   savingDefaultAddress: "Saving...",
   usingSavedAddress: "This withdrawal will use the saved default address shown above.",
+  choosePaymentMethod: "Choose how you want to add funds.",
+  mobilePayment: "Local payment",
+  selected: "Selected",
+  selectMethod: "Select method",
 } satisfies Dictionary;
 
 export default en;

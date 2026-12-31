@@ -708,6 +708,10 @@ const bn: Dictionary = {
   walletDeleteError: "সংরক্ষিত Wallet Address মুছে ফেলা যায়নি।",
   savingDefaultAddress: "সংরক্ষণ হচ্ছে...",
   usingSavedAddress: "উপরের সংরক্ষিত ডিফল্ট Address-টি এই Withdrawal-এ ব্যবহার হবে।",
+  choosePaymentMethod: "ফান্ড যোগ করার পদ্ধতি নির্বাচন করুন।",
+  mobilePayment: "মোবাইল পেমেন্ট",
+  selected: "নির্বাচিত",
+  selectMethod: "পদ্ধতি নির্বাচন করুন",
 };
 
 export default bn;

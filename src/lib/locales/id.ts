@@ -805,6 +805,10 @@ const id: Partial<typeof en> = {
   walletDeleteError: "Alamat dompet tersimpan tidak dapat dihapus.",
   savingDefaultAddress: "Menyimpan...",
   usingSavedAddress: "Penarikan ini akan menggunakan alamat default tersimpan di atas.",
+  choosePaymentMethod: "Pilih cara untuk menambahkan dana.",
+  mobilePayment: "Pembayaran seluler",
+  selected: "Dipilih",
+  selectMethod: "Pilih metode",
 };
 
 export default id;

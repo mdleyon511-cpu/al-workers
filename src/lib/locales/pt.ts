@@ -805,6 +805,10 @@ const pt: typeof en = {
   walletDeleteError: "Não foi possível excluir o endereço salvo.",
   savingDefaultAddress: "Salvando...",
   usingSavedAddress: "Este saque usará o endereço padrão salvo acima.",
+  choosePaymentMethod: "Escolha como deseja adicionar fundos.",
+  mobilePayment: "Pagamento móvel",
+  selected: "Selecionado",
+  selectMethod: "Escolher método",
 };
 
 export default pt;

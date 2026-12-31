@@ -805,6 +805,10 @@ const ru: typeof en = {
   walletDeleteError: "Не удалось удалить сохранённый адрес кошелька.",
   savingDefaultAddress: "Сохранение...",
   usingSavedAddress: "Для этого вывода будет использован сохранённый основной адрес выше.",
+  choosePaymentMethod: "Выберите способ пополнения счёта.",
+  mobilePayment: "Мобильный платёж",
+  selected: "Выбрано",
+  selectMethod: "Выбрать способ",
 };
 
 export default ru;
