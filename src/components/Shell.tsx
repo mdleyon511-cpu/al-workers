@@ -7,13 +7,15 @@ import Sidebar from './Sidebar';
 import Header from './Header';
 import { createClient } from '@/lib/supabase/client';
 import { WorkModeProvider } from '@/lib/work-mode';
+import { PublicFooter } from '@/components/PublicPages';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [blocked, setBlocked] = useState<any>(null);
   const pathname = usePathname();
 
-  const publicRoutes = ['/', '/login', '/signup', '/forgot-password'];
+  const publicRoutes = ['/', '/login', '/signup', '/forgot-password', '/about', '/how-it-works', '/faq', '/contact'];
+  const isMarketingPage = ['/', '/about', '/how-it-works', '/faq', '/contact'].includes(pathname);
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/auth/');
 
   useEffect(() => {
@@ -125,15 +127,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {!isPublicRoute && <Sidebar open={open} onClose={() => setOpen(false)} />}
 
         <div className={'flex min-h-screen min-w-0 flex-col ' + (!isPublicRoute ? 'lg:pl-[264px]' : '')}>
-          <Header onMenu={() => setOpen(true)} menuOpen={open} showMenu={!isPublicRoute} />
+          {!isMarketingPage && <Header onMenu={() => setOpen(true)} menuOpen={open} showMenu={!isPublicRoute} />}
           <main className="al-main-content flex-1">
             <div key={pathname} className="al-page-enter min-h-full">{children}</div>
           </main>
-          <footer className="al-site-footer">
-            <span className="font-semibold text-[var(--al-text)]">AL Workers</span>
-            <span className="mx-2 text-[var(--al-border)]">•</span>
-            © {new Date().getFullYear()} — Earn with microtasks (USDT, BNB Smart Chain)
-          </footer>
+          {isMarketingPage ? <PublicFooter /> : (
+            <footer className="al-site-footer">
+              <span className="font-semibold text-[var(--al-text)]">AL Workers</span>
+              <span className="mx-2 text-[var(--al-border)]">•</span>
+              © {new Date().getFullYear()} — Earn with microtasks (USDT, BNB Smart Chain)
+            </footer>
+          )}
         </div>
       </div>
     </WorkModeProvider>

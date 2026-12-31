@@ -1,48 +1,16 @@
 import type { MetadataRoute } from 'next';
 
 const baseUrl = 'https://al-workers.vercel.app';
+const publicContentUpdated = new Date('2026-12-31T12:30:00.000Z');
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
-
-  const publicPages: MetadataRoute.Sitemap = [
-    {
-      url: baseUrl,
-      lastModified,
-      changeFrequency: 'daily',
-      priority: 1.0
-    },
-    {
-      url: `${baseUrl}/announcements`,
-      lastModified,
-      changeFrequency: 'daily',
-      priority: 0.8
-    },
-    {
-      url: `${baseUrl}/rules`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.6
-    },
-    {
-      url: `${baseUrl}/login`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.5
-    },
-    {
-      url: `${baseUrl}/signup`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.6
-    },
-    {
-      url: `${baseUrl}/forgot-password`,
-      lastModified,
-      changeFrequency: 'monthly',
-      priority: 0.3
-    }
+  return [
+    { url: baseUrl, lastModified: publicContentUpdated, changeFrequency: 'weekly', priority: 1 },
+    { url: baseUrl + '/about', lastModified: publicContentUpdated, changeFrequency: 'monthly', priority: 0.7 },
+    { url: baseUrl + '/how-it-works', lastModified: publicContentUpdated, changeFrequency: 'monthly', priority: 0.8 },
+    { url: baseUrl + '/faq', lastModified: publicContentUpdated, changeFrequency: 'monthly', priority: 0.7 },
+    { url: baseUrl + '/contact', lastModified: publicContentUpdated, changeFrequency: 'monthly', priority: 0.5 },
+    { url: baseUrl + '/rules', changeFrequency: 'monthly', priority: 0.5 },
+    { url: baseUrl + '/announcements', changeFrequency: 'weekly', priority: 0.5 }
   ];
-
-  return publicPages;
 }
