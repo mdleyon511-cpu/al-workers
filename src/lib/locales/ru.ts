@@ -777,8 +777,8 @@ const ru: typeof en = {
   receiverNagadNumberPlaceholder: "Введите свой номер Nagad",
   senderBkashNumberPlaceholder: "Введите свой номер bKash",
   senderNagadNumberPlaceholder: "Введите свой номер Nagad",
-  minimumTaskReward: "Минимальное вознаграждение: $0.005 USDT за задание",
-  minimumTaskRewardError: "Оплата за каждое задание должна составлять не менее $0.005 USDT.",
+  minimumTaskReward: "Минимальное вознаграждение: $0.02 USDT за задание",
+  minimumTaskRewardError: "Оплата за каждое задание должна составлять не менее $0.02 USDT.",
 };
 
 export default ru;
