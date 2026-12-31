@@ -12,20 +12,13 @@ export function notifyBalanceChanged(): void {
   try { window.dispatchEvent(new Event('al-balance')); } catch {}
 }
 
-/** Run the 48-hour auto-approval queue in the background on authenticated page loads. */
-export function triggerAutoApprovals(supabase: SupabaseClient): void {
-  void (async () => {
-    try {
-      const { data, error } = await supabase.rpc('process_auto_approvals');
-      if (error) {
-        console.error('[auto-approvals] processing failed:', error.message);
-        return;
-      }
-      if (Number(data || 0) > 0) notifyBalanceChanged();
-    } catch (error) {
-      console.error('[auto-approvals] processing failed:', error);
-    }
-  })();
+/**
+ * Compatibility no-op for older page components.
+ * The 48-hour approval queue is now run by PostgreSQL pg_cron on a schedule;
+ * a visitor's page load must never trigger global approval processing.
+ */
+export function triggerAutoApprovals(_supabase: SupabaseClient): void {
+  // Intentionally empty. The database scheduler owns this workflow.
 }
 
 function randomUsername(): string {
