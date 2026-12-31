@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
@@ -61,6 +61,7 @@ export default function Admin() {
   const [roleSummaryError, setRoleSummaryError] = useState('');
   const [taskCategories, setTaskCategories] = useState<string[]>([...DEFAULT_TASK_CATEGORY_IDS]);
   const [platformMessage, setPlatformMessage] = useState('');
+  const adminRequestKeys = useRef<Map<string, string>>(new Map());
   const { t } = useLang();
 
   async function load() {
@@ -187,9 +188,12 @@ export default function Admin() {
 
   const supabase = createClient();
 
-  async function completeWd(id: string) {
-    if (!confirm('Payment sent? Status will be marked Complete.')) return;
-    const { error } = await supabase.rpc('admin_complete_withdrawal', { p_id: id });
+  async function completeWd(id: string, paymentMethod: string) {
+    const label = paymentMethod === 'usdt_bep20' ? 'actual BEP-20 transaction hash' : 'actual payment transaction/reference ID';
+    const paymentReference = prompt('Enter the ' + label + ' after the payment has been sent and independently verified:');
+    if (!paymentReference || !paymentReference.trim()) return;
+    if (!confirm('I have independently verified that the payment was actually sent. Record this reference and mark the withdrawal complete?')) return;
+    const { error } = await supabase.rpc('admin_complete_withdrawal', { p_id: id, p_payment_reference: paymentReference.trim() });
     if (error) return alert('❌ ' + error.message);
     load();
   }
@@ -203,15 +207,19 @@ export default function Admin() {
     load();
   }
   async function verifyFund(id: string) {
-    if (!confirm('Verified on-chain? Balance will be added atomically.')) return;
-    const { error } = await supabase.rpc('admin_verify_add_fund', { p_id: id });
+    const reviewNote = (prompt('Manual verification note (record what you independently checked):') || '').trim();
+    if (!reviewNote) return alert('A manual verification note is required.');
+    if (!confirm('I have independently verified the payment details and amount. Credit this deposit once? This is manual review, not automatic blockchain verification.')) return;
+    const { error } = await supabase.rpc('admin_verify_add_fund', { p_id: id, p_review_note: reviewNote });
     if (error) return alert('❌ ' + error.message);
     notifyBalanceChanged();
     load();
   }
   async function rejectFund(id: string) {
+    const reason = (prompt('Reason for rejecting this deposit request:') || '').trim();
+    if (!reason) return alert('A rejection reason is required.');
     if (!confirm('Reject this deposit request? The balance will not be credited.')) return;
-    const { error } = await supabase.rpc('admin_reject_add_fund', { p_id: id });
+    const { error } = await supabase.rpc('admin_reject_add_fund', { p_id: id, p_reason: reason });
     if (error) return alert('❌ ' + error.message);
     load();
   }
@@ -231,8 +239,12 @@ export default function Admin() {
     if (!note) return alert('An audit note is required.');
     const verb = amt > 0 ? 'Add ' : 'Deduct ';
     if (!confirm(verb + Math.abs(amt).toFixed(2) + ' USDT for @' + u.username + '?')) return;
-    const { error } = await supabase.rpc('admin_adjust_balance', { p_user: u.id, p_amount: amt, p_note: note });
+    const requestSignature = JSON.stringify({ userId: u.id, amount: amt, note });
+    const requestKey = adminRequestKeys.current.get(requestSignature) || crypto.randomUUID();
+    adminRequestKeys.current.set(requestSignature, requestKey);
+    const { error } = await supabase.rpc('admin_adjust_balance', { p_user: u.id, p_amount: amt, p_note: note, p_idempotency_key: requestKey });
     if (error) return alert('❌ ' + error.message);
+    adminRequestKeys.current.delete(requestSignature);
     notifyBalanceChanged();
     load();
   }
@@ -367,11 +379,12 @@ export default function Admin() {
                 <span className="break-all font-mono text-xs text-gray-500">{x.receiver_phone || x.address}</span>
                 {x.status === 'pending' && (
                   <span className="ml-auto flex gap-2">
-                    <button onClick={() => completeWd(x.id)} className="rounded-lg bg-green-600 px-3 py-1 font-semibold text-white">✅ {t('complete')}</button>
+                    <button onClick={() => completeWd(x.id, x.payment_method)} className="rounded-lg bg-green-600 px-3 py-1 font-semibold text-white">✅ {t('complete')}</button>
                     <button onClick={() => rejectWd(x.id)} className="rounded-lg bg-red-600 px-3 py-1 font-semibold text-white">❌ {t('reject')}</button>
                   </span>
                 )}
               </div>
+              {x.payment_reference && <p className="mt-1 break-all text-xs text-gray-500">Payment reference: {x.payment_reference}</p>}
               {x.reason && <p className="mt-1 text-red-600">{x.reason}</p>}
             </div>
           ))}
