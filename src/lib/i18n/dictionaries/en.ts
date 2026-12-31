@@ -697,7 +697,6 @@ const en = {
   savedAddressSaved: "Default wallet address saved.",
   savedAddressUpdated: "Default wallet address updated.",
   savedAddressDeleted: "Saved wallet address deleted.",
-  copyAddress: "Copy address",
   addressCopied: "Address copied.",
   addressCopyError: "Could not copy the address. Please select and copy it manually.",
   editSavedAddress: "Edit default",

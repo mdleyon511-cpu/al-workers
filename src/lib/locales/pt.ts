@@ -793,7 +793,6 @@ const pt: typeof en = {
   savedAddressSaved: "Endereço padrão salvo.",
   savedAddressUpdated: "Endereço padrão atualizado.",
   savedAddressDeleted: "Endereço salvo excluído.",
-  copyAddress: "Copiar endereço",
   addressCopied: "Endereço copiado.",
   addressCopyError: "Não foi possível copiar o endereço. Copie manualmente.",
   editSavedAddress: "Editar padrão",

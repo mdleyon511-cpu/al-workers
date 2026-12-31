@@ -793,7 +793,6 @@ const ru: typeof en = {
   savedAddressSaved: "Основной адрес кошелька сохранён.",
   savedAddressUpdated: "Основной адрес кошелька обновлён.",
   savedAddressDeleted: "Сохранённый адрес кошелька удалён.",
-  copyAddress: "Скопировать адрес",
   addressCopied: "Адрес скопирован.",
   addressCopyError: "Не удалось скопировать адрес. Скопируйте его вручную.",
   editSavedAddress: "Изменить основной адрес",

@@ -793,7 +793,6 @@ const hi: Partial<typeof en> = {
   savedAddressSaved: "डिफ़ॉल्ट वॉलेट पता सहेजा गया।",
   savedAddressUpdated: "डिफ़ॉल्ट वॉलेट पता अपडेट किया गया।",
   savedAddressDeleted: "सहेजा गया वॉलेट पता हटाया गया।",
-  copyAddress: "पता कॉपी करें",
   addressCopied: "पता कॉपी किया गया।",
   addressCopyError: "पता कॉपी नहीं हो सका। कृपया इसे मैन्युअल रूप से कॉपी करें।",
   editSavedAddress: "डिफ़ॉल्ट संपादित करें",

@@ -793,7 +793,6 @@ const id: Partial<typeof en> = {
   savedAddressSaved: "Alamat dompet default berhasil disimpan.",
   savedAddressUpdated: "Alamat dompet default berhasil diperbarui.",
   savedAddressDeleted: "Alamat dompet tersimpan dihapus.",
-  copyAddress: "Salin alamat",
   addressCopied: "Alamat disalin.",
   addressCopyError: "Alamat tidak dapat disalin. Silakan salin secara manual.",
   editSavedAddress: "Edit default",

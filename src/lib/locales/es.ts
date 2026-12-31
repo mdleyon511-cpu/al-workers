@@ -793,7 +793,6 @@ const es: Partial<typeof en> = {
   savedAddressSaved: "Dirección predeterminada guardada.",
   savedAddressUpdated: "Dirección predeterminada actualizada.",
   savedAddressDeleted: "Dirección guardada eliminada.",
-  copyAddress: "Copiar dirección",
   addressCopied: "Dirección copiada.",
   addressCopyError: "No se pudo copiar la dirección. Cópiala manualmente.",
   editSavedAddress: "Editar predeterminada",

@@ -696,7 +696,6 @@ const bn: Dictionary = {
   savedAddressSaved: "ডিফল্ট Wallet Address সংরক্ষণ হয়েছে।",
   savedAddressUpdated: "ডিফল্ট Wallet Address আপডেট হয়েছে।",
   savedAddressDeleted: "সংরক্ষিত Wallet Address মুছে ফেলা হয়েছে।",
-  copyAddress: "অ্যাড্রেস কপি করুন",
   addressCopied: "অ্যাড্রেস কপি হয়েছে।",
   addressCopyError: "অ্যাড্রেস কপি করা যায়নি। অনুগ্রহ করে নিজে সিলেক্ট করে কপি করুন।",
   editSavedAddress: "ডিফল্ট পরিবর্তন করুন",
