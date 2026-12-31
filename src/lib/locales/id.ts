@@ -777,8 +777,8 @@ const id: Partial<typeof en> = {
   receiverNagadNumberPlaceholder: "Masukkan nomor Nagad Anda",
   senderBkashNumberPlaceholder: "Masukkan nomor bKash Anda",
   senderNagadNumberPlaceholder: "Masukkan nomor Nagad Anda",
-  minimumTaskReward: "Imbalan minimum: $0.005 USDT per tugas",
-  minimumTaskRewardError: "Setiap tugas harus membayar setidaknya $0.005 USDT.",
+  minimumTaskReward: "Imbalan minimum: $0.02 USDT per tugas",
+  minimumTaskRewardError: "Setiap tugas harus membayar setidaknya $0.02 USDT.",
 };
 
 export default id;
