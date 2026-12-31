@@ -50,6 +50,18 @@ export default function Admin() {
   const [ticketStatus, setTicketStatus] = useState('all');
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
+  const [withdrawalFilter, setWithdrawalFilter] = useState<'all' | 'pending' | 'complete' | 'rejected'>('pending');
+  const [fundFilter, setFundFilter] = useState<'all' | 'pending' | 'verified' | 'rejected'>('pending');
+  const [withdrawalSearch, setWithdrawalSearch] = useState('');
+  const [fundSearch, setFundSearch] = useState('');
+  const [withdrawalReferences, setWithdrawalReferences] = useState<Record<string, string>>({});
+  const [withdrawalReasons, setWithdrawalReasons] = useState<Record<string, string>>({});
+  const [fundReviewNotes, setFundReviewNotes] = useState<Record<string, string>>({});
+  const [fundReasons, setFundReasons] = useState<Record<string, string>>({});
+  const [withdrawalActions, setWithdrawalActions] = useState<Record<string, 'complete' | 'reject' | ''>>({});
+  const [fundActions, setFundActions] = useState<Record<string, 'verify' | 'reject' | ''>>({});
+  const [financeBusy, setFinanceBusy] = useState<string | null>(null);
+  const [financeFeedback, setFinanceFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [paymentMessage, setPaymentMessage] = useState('');
   const [adminTasks, setAdminTasks] = useState<any[]>([]);
   const [adminSubmissions, setAdminSubmissions] = useState<any[]>([]);
@@ -75,7 +87,7 @@ export default function Admin() {
     setMe({ isAdmin: isSuper || perms.length > 0, isSuper, perms, userId: user.id });
     const firstAllowedTab = ALL_TABS.find((item) => isSuper || perms.includes(item.perm) ||
       (item.id === 'payments' && (perms.includes('add_fund') || perms.includes('withdrawals'))));
-    if (firstAllowedTab) setTab(firstAllowedTab.id);
+    if (!ready && firstAllowedTab) setTab(firstAllowedTab.id);
     if (!isSuper && perms.length === 0) { setReady(true); return; }
 
     const hasPermission = (permission: string) => isSuper || perms.includes(permission);
@@ -188,40 +200,130 @@ export default function Admin() {
 
   const supabase = createClient();
 
+  function showFinanceFeedback(type: 'success' | 'error', message: string) {
+    setFinanceFeedback({ type, message });
+  }
+
+  async function copyFinanceValue(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      showFinanceFeedback('success', 'Copied to clipboard.');
+    } catch {
+      showFinanceFeedback('error', 'Could not copy this value. Select it and copy manually.');
+    }
+  }
+
   async function completeWd(id: string, paymentMethod: string) {
-    const label = paymentMethod === 'usdt_bep20' ? 'actual BEP-20 transaction hash' : 'actual payment transaction/reference ID';
-    const paymentReference = prompt('Enter the ' + label + ' after the payment has been sent and independently verified:');
-    if (!paymentReference || !paymentReference.trim()) return;
-    if (!confirm('I have independently verified that the payment was actually sent. Record this reference and mark the withdrawal complete?')) return;
-    const { error } = await supabase.rpc('admin_complete_withdrawal', { p_id: id, p_payment_reference: paymentReference.trim() });
-    if (error) return alert('❌ ' + error.message);
-    load();
+    const reference = (withdrawalReferences[id] || '').trim();
+    if (!reference) {
+      showFinanceFeedback('error', 'Enter the actual payment reference before completing this request.');
+      return;
+    }
+    if (paymentMethod === 'usdt_bep20' && !/^0x[0-9a-f]{64}$/i.test(reference)) {
+      showFinanceFeedback('error', 'USDT on BNB Smart Chain requires the real 0x transaction hash (64 hexadecimal characters). A wallet address is not a transaction hash.');
+      return;
+    }
+    if (paymentMethod !== 'usdt_bep20' && (reference.length < 3 || reference.length > 160)) {
+      showFinanceFeedback('error', 'Enter a valid payment reference between 3 and 160 characters.');
+      return;
+    }
+    if (!confirm('Confirm that the payment has already been sent and independently verified. Mark this withdrawal complete?')) return;
+
+    setFinanceBusy('withdrawal:' + id);
+    setFinanceFeedback(null);
+    try {
+      const { error } = await supabase.rpc('admin_complete_withdrawal', {
+        p_id: id,
+        p_payment_reference: reference
+      });
+      if (error) throw error;
+      setWithdrawalReferences((items) => ({ ...items, [id]: '' }));
+      setWithdrawalActions((items) => ({ ...items, [id]: '' }));
+      showFinanceFeedback('success', 'Withdrawal marked complete. The request history has been refreshed.');
+      await load();
+    } catch (error: any) {
+      console.error('[admin] complete withdrawal failed:', error);
+      showFinanceFeedback('error', error?.message || 'Could not complete this withdrawal. Please review the reference and try again.');
+    } finally {
+      setFinanceBusy(null);
+    }
   }
+
   async function rejectWd(id: string) {
-    const reason = prompt('Reject reason (funds will be refunded to user balance):');
-    if (!reason || !reason.trim()) return;
-    if (!confirm('Reject this withdrawal and refund the amount to the user balance?')) return;
-    const { error } = await supabase.rpc('admin_reject_withdrawal', { p_id: id, p_reason: reason.trim() });
-    if (error) return alert('❌ ' + error.message);
-    notifyBalanceChanged();
-    load();
+    const reason = (withdrawalReasons[id] || '').trim();
+    if (reason.length < 3 || reason.length > 500) {
+      showFinanceFeedback('error', 'Enter a rejection reason between 3 and 500 characters.');
+      return;
+    }
+    if (!confirm('Reject this withdrawal? The existing financial RPC will refund the reserved amount to the worker balance.')) return;
+
+    setFinanceBusy('withdrawal:' + id);
+    setFinanceFeedback(null);
+    try {
+      const { error } = await supabase.rpc('admin_reject_withdrawal', { p_id: id, p_reason: reason });
+      if (error) throw error;
+      setWithdrawalReasons((items) => ({ ...items, [id]: '' }));
+      setWithdrawalActions((items) => ({ ...items, [id]: '' }));
+      notifyBalanceChanged();
+      showFinanceFeedback('success', 'Withdrawal rejected and the existing refund flow completed.');
+      await load();
+    } catch (error: any) {
+      console.error('[admin] reject withdrawal failed:', error);
+      showFinanceFeedback('error', error?.message || 'Could not reject this withdrawal.');
+    } finally {
+      setFinanceBusy(null);
+    }
   }
+
   async function verifyFund(id: string) {
-    const reviewNote = (prompt('Manual verification note (record what you independently checked):') || '').trim();
-    if (!reviewNote) return alert('A manual verification note is required.');
-    if (!confirm('I have independently verified the payment details and amount. Credit this deposit once? This is manual review, not automatic blockchain verification.')) return;
-    const { error } = await supabase.rpc('admin_verify_add_fund', { p_id: id, p_review_note: reviewNote });
-    if (error) return alert('❌ ' + error.message);
-    notifyBalanceChanged();
-    load();
+    const reviewNote = (fundReviewNotes[id] || '').trim();
+    if (reviewNote.length < 3 || reviewNote.length > 500) {
+      showFinanceFeedback('error', 'Enter a manual verification note between 3 and 500 characters.');
+      return;
+    }
+    if (!confirm('I have independently checked the payment, transaction reference and amount. Credit this deposit once? This is a manual review, not automatic blockchain verification.')) return;
+
+    setFinanceBusy('fund:' + id);
+    setFinanceFeedback(null);
+    try {
+      const { error } = await supabase.rpc('admin_verify_add_fund', { p_id: id, p_review_note: reviewNote });
+      if (error) throw error;
+      setFundReviewNotes((items) => ({ ...items, [id]: '' }));
+      setFundActions((items) => ({ ...items, [id]: '' }));
+      notifyBalanceChanged();
+      showFinanceFeedback('success', 'Deposit verified and credited. The request list has been refreshed.');
+      await load();
+    } catch (error: any) {
+      console.error('[admin] verify deposit failed:', error);
+      showFinanceFeedback('error', error?.message || 'Could not verify this deposit.');
+    } finally {
+      setFinanceBusy(null);
+    }
   }
+
   async function rejectFund(id: string) {
-    const reason = (prompt('Reason for rejecting this deposit request:') || '').trim();
-    if (!reason) return alert('A rejection reason is required.');
-    if (!confirm('Reject this deposit request? The balance will not be credited.')) return;
-    const { error } = await supabase.rpc('admin_reject_add_fund', { p_id: id, p_reason: reason });
-    if (error) return alert('❌ ' + error.message);
-    load();
+    const reason = (fundReasons[id] || '').trim();
+    if (reason.length < 3 || reason.length > 500) {
+      showFinanceFeedback('error', 'Enter a rejection reason between 3 and 500 characters.');
+      return;
+    }
+    if (!confirm('Reject this deposit request? No balance will be credited.')) return;
+
+    setFinanceBusy('fund:' + id);
+    setFinanceFeedback(null);
+    try {
+      const { error } = await supabase.rpc('admin_reject_add_fund', { p_id: id, p_reason: reason });
+      if (error) throw error;
+      setFundReasons((items) => ({ ...items, [id]: '' }));
+      setFundActions((items) => ({ ...items, [id]: '' }));
+      showFinanceFeedback('success', 'Deposit request rejected.');
+      await load();
+    } catch (error: any) {
+      console.error('[admin] reject deposit failed:', error);
+      showFinanceFeedback('error', error?.message || 'Could not reject this deposit request.');
+    } finally {
+      setFinanceBusy(null);
+    }
   }
   async function setStatus(u: any, status: string) {
     const reason = status === 'active' ? '' : prompt('Reason for marking ' + status + ':') || '';
@@ -335,6 +437,20 @@ export default function Admin() {
     return (u.username || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
   });
 
+  const visibleWithdrawals = withdrawals.filter((item) => {
+    const query = withdrawalSearch.trim().toLowerCase();
+    const statusMatch = withdrawalFilter === 'all' || item.status === withdrawalFilter;
+    const haystack = [item.profiles?.username, item.payment_method, item.address, item.receiver_phone, item.payment_reference, item.reason].filter(Boolean).join(' ').toLowerCase();
+    return statusMatch && (!query || haystack.includes(query));
+  });
+
+  const visibleFunds = funds.filter((item) => {
+    const query = fundSearch.trim().toLowerCase();
+    const statusMatch = fundFilter === 'all' || item.status === fundFilter;
+    const haystack = [item.profiles?.username, item.payment_method, item.tx_hash, item.sender_phone, item.sender_address, item.review_reason].filter(Boolean).join(' ').toLowerCase();
+    return statusMatch && (!query || haystack.includes(query));
+  });
+
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-red-600">👑 {t('adminPanel')}</h1>
@@ -367,53 +483,185 @@ export default function Admin() {
       )}
 
       {tab === 'withdrawals' && (
-        <div className="space-y-3">
-          {withdrawals.map((x) => (
-            <div key={x.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex flex-wrap items-center gap-2">
-                <b>@{x.profiles?.username}</b> 
-                <b className="text-green-600">{'$' + x.amount + ' USDT'}</b>
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold dark:bg-gray-800">{x.status}</span>
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{x.payment_method === 'bkash' ? t('bkash') : x.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</span>
-                {Number(x.bdt_amount) > 0 && <span className="text-xs text-gray-500">৳{Number(x.bdt_amount).toFixed(2)}</span>}
-                <span className="break-all font-mono text-xs text-gray-500">{x.receiver_phone || x.address}</span>
-                {x.status === 'pending' && (
-                  <span className="ml-auto flex gap-2">
-                    <button onClick={() => completeWd(x.id, x.payment_method)} className="rounded-lg bg-green-600 px-3 py-1 font-semibold text-white">✅ {t('complete')}</button>
-                    <button onClick={() => rejectWd(x.id)} className="rounded-lg bg-red-600 px-3 py-1 font-semibold text-white">❌ {t('reject')}</button>
-                  </span>
-                )}
+        <section className="space-y-5">
+          <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-cyan-900 p-5 text-white shadow-xl sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-xl">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-200">Finance operations</p>
+                <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Withdrawal management</h2>
+                <p className="mt-2 text-sm leading-6 text-blue-100/80">Review payout destinations, verify completed transfers and handle refunds with a recorded reason.</p>
               </div>
-              {x.payment_reference && <p className="mt-1 break-all text-xs text-gray-500">Payment reference: {x.payment_reference}</p>}
-              {x.reason && <p className="mt-1 text-red-600">{x.reason}</p>}
+              <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-100/80">Total requests</p>
+                <p className="mt-1 text-3xl font-extrabold tabular-nums">{withdrawals.length}</p>
+              </div>
             </div>
-          ))}
-        </div>
+            <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+              {[
+                { label: 'Pending', count: withdrawals.filter((item) => item.status === 'pending').length, tone: 'text-amber-200' },
+                { label: 'Completed', count: withdrawals.filter((item) => item.status === 'complete').length, tone: 'text-emerald-200' },
+                { label: 'Rejected', count: withdrawals.filter((item) => item.status === 'rejected').length, tone: 'text-rose-200' }
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.07] p-3">
+                  <p className="text-[10px] font-semibold text-blue-100/70">{item.label}</p>
+                  <p className={'mt-1 text-2xl font-extrabold tabular-nums ' + item.tone}>{item.count}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {financeFeedback && (
+            <div role="status" className={'rounded-2xl border p-3 text-sm font-semibold ' + (financeFeedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200')}>
+              {financeFeedback.message}
+            </div>
+          )}
+
+          <div className="al-card space-y-3 p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div><h3 className="text-sm font-extrabold">Payout queue</h3><p className="mt-1 text-xs text-[var(--al-muted)]">Search by worker, network, receiver or payment reference.</p></div>
+              <input value={withdrawalSearch} onChange={(event) => setWithdrawalSearch(event.target.value)} placeholder="Search withdrawals..." aria-label="Search withdrawals" className="al-field min-h-10 w-full sm:max-w-xs" />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['pending', 'complete', 'rejected', 'all'] as const).map((status) => (
+                <button key={status} type="button" onClick={() => setWithdrawalFilter(status)} aria-pressed={withdrawalFilter === status}
+                  className={'rounded-full px-3 py-2 text-xs font-bold capitalize transition ' + (withdrawalFilter === status ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)] hover:text-[var(--al-text)]')}>
+                  {status === 'complete' ? 'Completed' : status === 'all' ? 'All requests' : status}
+                  <span className="ml-1.5 opacity-70">{status === 'all' ? withdrawals.length : withdrawals.filter((item) => item.status === status).length}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {visibleWithdrawals.length === 0 ? (
+            <div className="al-card px-5 py-12 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--al-surface-soft)] text-xl">💸</div>
+              <h3 className="mt-3 text-sm font-extrabold">{withdrawals.length ? 'No matching withdrawals' : 'No withdrawal requests yet'}</h3>
+              <p className="mt-1 text-xs text-[var(--al-muted)]">{withdrawals.length ? 'Try another status or search term.' : 'New worker payout requests will appear here.'}</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {visibleWithdrawals.map((item) => {
+                const isUsdt = item.payment_method === 'usdt_bep20';
+                const destination = isUsdt ? item.address : (item.receiver_phone || item.address);
+                const action = withdrawalActions[item.id] || '';
+                const busy = financeBusy === 'withdrawal:' + item.id;
+                const statusClass = item.status === 'complete' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : item.status === 'rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200';
+                return (
+                  <article key={item.id} className="al-card min-w-0 overflow-hidden">
+                    <div className="border-b border-[var(--al-border)] p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Worker</p><h3 className="mt-1 truncate text-base font-extrabold">@{item.profiles?.username || 'Unknown worker'}</h3><p className="mt-1 text-[10px] text-[var(--al-muted)]">{new Date(item.created_at).toLocaleString()}</p></div>
+                        <span className={'shrink-0 rounded-full px-3 py-1.5 text-[10px] font-extrabold capitalize ' + statusClass}>{item.status === 'complete' ? 'Completed' : item.status}</span>
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+                        <div><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Requested amount</p><p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--al-text)]">{'$' + Number(item.amount || 0).toFixed(2)} <span className="text-xs text-[var(--al-muted)]">USDT</span></p>{Number(item.bdt_amount) > 0 && <p className="mt-1 text-xs font-semibold text-[var(--al-muted)]">৳{Number(item.bdt_amount).toFixed(2)} BDT</p>}</div>
+                        <span className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-3 py-2 text-xs font-bold text-[var(--al-text)]">{isUsdt ? 'USDT · BEP-20' : item.payment_method === 'bkash' ? 'bKash' : 'Nagad'}</span>
+                      </div>
+                    </div>
+                    <div className="space-y-3 p-4 sm:p-5">
+                      <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3">
+                        <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{isUsdt ? 'Destination wallet address' : 'Receiver number'}</p><button type="button" onClick={() => void copyFinanceValue(destination || '')} disabled={!destination} className="text-[10px] font-extrabold text-blue-600 hover:underline disabled:opacity-40 dark:text-blue-400">Copy</button></div>
+                        <p className="mt-2 break-all font-mono text-xs font-semibold leading-5 text-[var(--al-text)]">{destination || 'Not provided'}</p>
+                        {isUsdt && <p className="mt-2 text-[10px] leading-5 text-[var(--al-muted)]">Network: USDT on BNB Smart Chain (BEP-20). Check the full destination and network before payout.</p>}
+                      </div>
+                      {item.payment_reference && <p className="text-xs"><span className="text-[var(--al-muted)]">Payment reference: </span><span className="break-all font-mono font-semibold">{item.payment_reference}</span></p>}
+                      {item.reason && <div className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><strong>Rejection reason:</strong> {item.reason}</div>}
+
+                      {item.status === 'pending' ? (
+                        <div className="space-y-3 border-t border-[var(--al-border)] pt-3">
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" onClick={() => { setFinanceFeedback(null); setWithdrawalActions((items) => ({ ...items, [item.id]: action === 'complete' ? '' : 'complete' })); }} className={'min-h-9 rounded-lg px-3 text-xs font-extrabold ' + (action === 'complete' ? 'bg-emerald-700 text-white' : 'border border-emerald-300 text-emerald-700 dark:border-emerald-900 dark:text-emerald-300')}>Mark complete</button>
+                            <button type="button" onClick={() => { setFinanceFeedback(null); setWithdrawalActions((items) => ({ ...items, [item.id]: action === 'reject' ? '' : 'reject' })); }} className={'min-h-9 rounded-lg px-3 text-xs font-extrabold ' + (action === 'reject' ? 'bg-rose-700 text-white' : 'border border-rose-300 text-rose-700 dark:border-rose-900 dark:text-rose-300')}>Reject &amp; refund</button>
+                          </div>
+                          {action === 'complete' && (
+                            <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/25">
+                              <label className="block space-y-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200"><span>{isUsdt ? 'Actual BNB Smart Chain transaction hash' : 'Actual transfer / payment reference'}</span>
+                                <input value={withdrawalReferences[item.id] || ''} onChange={(event) => setWithdrawalReferences((values) => ({ ...values, [item.id]: event.target.value }))} placeholder={isUsdt ? '0x + 64 hexadecimal characters' : 'Enter the confirmed payment reference'} spellCheck={false} autoComplete="off" className="al-field min-h-10 w-full font-mono text-xs text-[var(--al-text)]" />
+                              </label>
+                              <p className="text-[10px] leading-5 text-emerald-800 dark:text-emerald-300">{isUsdt ? 'A wallet address is not a transaction hash. Complete only after the USDT transfer has actually been sent and verified on BNB Smart Chain.' : 'Enter the real transfer reference after the mobile payment has been sent and verified.'}</p>
+                              <button type="button" onClick={() => void completeWd(item.id, item.payment_method)} disabled={busy || !(withdrawalReferences[item.id] || '').trim()} className="min-h-10 w-full rounded-lg bg-emerald-700 px-4 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Processing...' : 'Confirm payment & complete'}</button>
+                            </div>
+                          )}
+                          {action === 'reject' && (
+                            <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900 dark:bg-rose-950/25">
+                              <label className="block space-y-1.5 text-xs font-bold text-rose-900 dark:text-rose-200"><span>Reason for rejection</span>
+                                <textarea rows={3} maxLength={500} value={withdrawalReasons[item.id] || ''} onChange={(event) => setWithdrawalReasons((values) => ({ ...values, [item.id]: event.target.value }))} placeholder="Explain why this request is being rejected..." className="al-field w-full resize-y text-xs text-[var(--al-text)]" />
+                              </label>
+                              <p className="text-[10px] leading-5 text-rose-800 dark:text-rose-300">The secure RPC refunds the reserved amount to the worker balance and records the refund in the ledger.</p>
+                              <button type="button" onClick={() => void rejectWd(item.id)} disabled={busy || (withdrawalReasons[item.id] || '').trim().length < 3} className="min-h-10 w-full rounded-lg bg-rose-700 px-4 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Processing refund...' : 'Confirm rejection & refund'}</button>
+                            </div>
+                          )}
+                        </div>
+                      ) : <div className="border-t border-[var(--al-border)] pt-3 text-[10px] text-[var(--al-muted)]">This request is final. Its destination and payment history remain unchanged.</div>}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {tab === 'funds' && (
-        <div className="space-y-3">
-          {funds.map((f) => (
-            <div key={f.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
-              <div className="flex flex-wrap items-center gap-2">
-                <b>@{f.profiles?.username}</b>
-                <b className="text-blue-600">{'$' + f.amount + ' USDT'}</b>
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 font-semibold dark:bg-gray-800">{f.status}</span>
-                {f.payment_method && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{f.payment_method === 'bkash' ? t('bkash') : f.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</span>}
-                {Number(f.bdt_amount) > 0 && <span className="text-xs text-gray-500">৳{Number(f.bdt_amount).toFixed(2)}</span>}
-                {f.sender_phone && <span className="break-all font-mono text-xs text-gray-500">{t('senderPhone')}: {f.sender_phone}</span>}
-                {f.sender_address && <span className="break-all font-mono text-xs text-gray-500">from: {f.sender_address}</span>}
-                <span className="break-all font-mono text-xs text-gray-500">tx: {f.tx_hash}</span>
-                {f.status === 'pending' && (
-                  <span className="ml-auto flex gap-2">
-                    <button onClick={() => verifyFund(f.id)} className="rounded-lg bg-green-600 px-3 py-1 font-semibold text-white">✅ Verify</button>
-                    <button onClick={() => rejectFund(f.id)} className="rounded-lg bg-red-600 px-3 py-1 font-semibold text-white">❌ {t('reject')}</button>
-                  </span>
-                )}
-              </div>
+        <section className="space-y-5">
+          <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-blue-950 to-cyan-900 p-5 text-white shadow-xl sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-xl"><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-200">Finance operations</p><h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Deposit review</h2><p className="mt-2 text-sm leading-6 text-blue-100/80">Review incoming payment evidence manually. A deposit is credited only after an authorized verification.</p></div>
+              <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur"><p className="text-[10px] font-bold uppercase tracking-wider text-cyan-100/80">Total requests</p><p className="mt-1 text-3xl font-extrabold tabular-nums">{funds.length}</p></div>
             </div>
-          ))}
-        </div>
+            <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+              {[
+                { label: 'Pending', count: funds.filter((item) => item.status === 'pending').length, tone: 'text-amber-200' },
+                { label: 'Verified', count: funds.filter((item) => item.status === 'verified').length, tone: 'text-emerald-200' },
+                { label: 'Rejected', count: funds.filter((item) => item.status === 'rejected').length, tone: 'text-rose-200' }
+              ].map((item) => <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.07] p-3"><p className="text-[10px] font-semibold text-blue-100/70">{item.label}</p><p className={'mt-1 text-2xl font-extrabold tabular-nums ' + item.tone}>{item.count}</p></div>)}
+            </div>
+          </div>
+
+          {financeFeedback && <div role="status" className={'rounded-2xl border p-3 text-sm font-semibold ' + (financeFeedback.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200' : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200')}>{financeFeedback.message}</div>}
+
+          <div className="al-card space-y-3 p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-sm font-extrabold">Deposit queue</h3><p className="mt-1 text-xs text-[var(--al-muted)]">Search by worker, payment method or transaction reference.</p></div><input value={fundSearch} onChange={(event) => setFundSearch(event.target.value)} placeholder="Search deposits..." aria-label="Search deposits" className="al-field min-h-10 w-full sm:max-w-xs" /></div>
+            <div className="flex flex-wrap gap-2">
+              {(['pending', 'verified', 'rejected', 'all'] as const).map((status) => <button key={status} type="button" onClick={() => setFundFilter(status)} aria-pressed={fundFilter === status} className={'rounded-full px-3 py-2 text-xs font-bold capitalize transition ' + (fundFilter === status ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)] hover:text-[var(--al-text)]')}>{status === 'all' ? 'All requests' : status}<span className="ml-1.5 opacity-70">{status === 'all' ? funds.length : funds.filter((item) => item.status === status).length}</span></button>)}
+            </div>
+          </div>
+
+          {visibleFunds.length === 0 ? (
+            <div className="al-card px-5 py-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--al-surface-soft)] text-xl">➕</div><h3 className="mt-3 text-sm font-extrabold">{funds.length ? 'No matching deposits' : 'No deposit requests yet'}</h3><p className="mt-1 text-xs text-[var(--al-muted)]">{funds.length ? 'Try another status or search term.' : 'Incoming funding requests will appear here.'}</p></div>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {visibleFunds.map((item) => {
+                const isUsdt = item.payment_method === 'usdt_bep20';
+                const action = fundActions[item.id] || '';
+                const busy = financeBusy === 'fund:' + item.id;
+                const statusClass = item.status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : item.status === 'rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200';
+                return (
+                  <article key={item.id} className="al-card min-w-0 overflow-hidden">
+                    <div className="border-b border-[var(--al-border)] p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Worker</p><h3 className="mt-1 truncate text-base font-extrabold">@{item.profiles?.username || 'Unknown worker'}</h3><p className="mt-1 text-[10px] text-[var(--al-muted)]">{new Date(item.created_at).toLocaleString()}</p></div><span className={'shrink-0 rounded-full px-3 py-1.5 text-[10px] font-extrabold capitalize ' + statusClass}>{item.status}</span></div>
+                      <div className="mt-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Deposit amount</p><p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--al-text)]">{'$' + Number(item.amount || 0).toFixed(2)} <span className="text-xs text-[var(--al-muted)]">USDT</span></p>{Number(item.bdt_amount) > 0 && <p className="mt-1 text-xs font-semibold text-[var(--al-muted)]">৳{Number(item.bdt_amount).toFixed(2)} BDT</p>}</div><span className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-3 py-2 text-xs font-bold text-[var(--al-text)]">{isUsdt ? 'USDT · BEP-20' : item.payment_method === 'bkash' ? 'bKash' : 'Nagad'}</span></div>
+                    </div>
+                    <div className="space-y-3 p-4 sm:p-5">
+                      <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3"><p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">Transaction reference</p><div className="mt-2 flex items-start justify-between gap-2"><p className="min-w-0 break-all font-mono text-xs font-semibold leading-5 text-[var(--al-text)]">{item.tx_hash || 'Not provided'}</p>{item.tx_hash && <button type="button" onClick={() => void copyFinanceValue(item.tx_hash)} className="shrink-0 text-[10px] font-extrabold text-blue-600 hover:underline dark:text-blue-400">Copy</button>}</div>{isUsdt && <p className="mt-2 text-[10px] leading-5 text-[var(--al-muted)]">Manually verify the transaction on the correct BNB Smart Chain network before crediting this deposit.</p>}</div>
+                      {(item.sender_phone || item.sender_address) && <div className="text-xs"><span className="text-[var(--al-muted)]">Sender: </span><span className="break-all font-mono font-semibold">{item.sender_phone || item.sender_address}</span></div>}
+                      {item.review_reason && <div className="rounded-xl bg-[var(--al-surface-soft)] p-3 text-xs"><strong>Review note:</strong> {item.review_reason}</div>}
+                      {item.status === 'pending' ? (
+                        <div className="space-y-3 border-t border-[var(--al-border)] pt-3">
+                          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { setFinanceFeedback(null); setFundActions((items) => ({ ...items, [item.id]: action === 'verify' ? '' : 'verify' })); }} className={'min-h-9 rounded-lg px-3 text-xs font-extrabold ' + (action === 'verify' ? 'bg-emerald-700 text-white' : 'border border-emerald-300 text-emerald-700 dark:border-emerald-900 dark:text-emerald-300')}>Verify deposit</button><button type="button" onClick={() => { setFinanceFeedback(null); setFundActions((items) => ({ ...items, [item.id]: action === 'reject' ? '' : 'reject' })); }} className={'min-h-9 rounded-lg px-3 text-xs font-extrabold ' + (action === 'reject' ? 'bg-rose-700 text-white' : 'border border-rose-300 text-rose-700 dark:border-rose-900 dark:text-rose-300')}>Reject request</button></div>
+                          {action === 'verify' && <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/25"><label className="block space-y-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200"><span>Manual verification note</span><textarea rows={3} maxLength={500} value={fundReviewNotes[item.id] || ''} onChange={(event) => setFundReviewNotes((values) => ({ ...values, [item.id]: event.target.value }))} placeholder="Record the transaction, amount and payment details you checked..." className="al-field w-full resize-y text-xs text-[var(--al-text)]" /></label><p className="text-[10px] leading-5 text-emerald-800 dark:text-emerald-300">Verification is manual. This action credits the requested amount once through the existing secure RPC.</p><button type="button" onClick={() => void verifyFund(item.id)} disabled={busy || (fundReviewNotes[item.id] || '').trim().length < 3} className="min-h-10 w-full rounded-lg bg-emerald-700 px-4 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Verifying...' : 'Confirm verification & credit'}</button></div>}
+                          {action === 'reject' && <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900 dark:bg-rose-950/25"><label className="block space-y-1.5 text-xs font-bold text-rose-900 dark:text-rose-200"><span>Reason for rejection</span><textarea rows={3} maxLength={500} value={fundReasons[item.id] || ''} onChange={(event) => setFundReasons((values) => ({ ...values, [item.id]: event.target.value }))} placeholder="Explain why the deposit request is being rejected..." className="al-field w-full resize-y text-xs text-[var(--al-text)]" /></label><button type="button" onClick={() => void rejectFund(item.id)} disabled={busy || (fundReasons[item.id] || '').trim().length < 3} className="min-h-10 w-full rounded-lg bg-rose-700 px-4 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Processing...' : 'Confirm rejection'}</button></div>}
+                        </div>
+                      ) : <div className="border-t border-[var(--al-border)] pt-3 text-[10px] text-[var(--al-muted)]">This deposit decision is final.</div>}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {tab === 'users' && (

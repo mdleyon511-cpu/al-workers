@@ -135,13 +135,32 @@ export default function AddFund() {
       <section className="grid items-start gap-4 xl:grid-cols-[1.2fr_0.8fr]">
         <form onSubmit={submit} className="al-card space-y-5 p-4 sm:p-6">
           <div><p className="al-page-eyebrow">{t('depositDetails')}</p><h2 className="mt-1 text-lg font-extrabold">{t('createFundRequest')}</h2><p className="mt-1 text-xs text-[var(--al-muted)]">{t('fundRequestDescription')}</p></div>
-          <label className="block space-y-1.5 text-xs font-bold"><span>{t('paymentMethod')}</span>
-            <select value={method} onChange={(event) => { setMethod(event.target.value as PaymentMethod); setSender(''); setMessage(''); }} className="al-field min-h-11 text-sm">
-              <option value="usdt_bep20">{t('usdtBep20')}</option>
-              {config.bkashEnabled && config.bkashNumber && <option value="bkash">{t('bkash')}</option>}
-              {config.nagadEnabled && config.nagadNumber && <option value="nagad">{t('nagad')}</option>}
-            </select>
-          </label>
+          <div className="space-y-2">
+            <div><p className="text-xs font-extrabold">{t('paymentMethod')}</p><p className="mt-1 text-[10px] text-[var(--al-muted)]">{t('choosePaymentMethod')}</p></div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {[
+                { value: 'usdt_bep20' as PaymentMethod, label: t('usdtBep20'), meta: 'BNB Smart Chain · BEP-20', icon: '₮', enabled: true },
+                { value: 'bkash' as PaymentMethod, label: t('bkash'), meta: t('mobilePayment'), icon: 'b', enabled: config.bkashEnabled && !!config.bkashNumber },
+                { value: 'nagad' as PaymentMethod, label: t('nagad'), meta: t('mobilePayment'), icon: 'N', enabled: config.nagadEnabled && !!config.nagadNumber }
+              ].filter((option) => option.enabled).map((option) => (
+                <button key={option.value} type="button" disabled={busy}
+                  onClick={() => { setMethod(option.value); setSender(''); setMessage(''); }}
+                  aria-pressed={method === option.value}
+                  className={'min-h-[88px] rounded-2xl border p-3 text-left transition disabled:opacity-50 ' + (method === option.value
+                    ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500/15 dark:border-blue-400 dark:bg-blue-950/40'
+                    : 'border-[var(--al-border)] bg-[var(--al-surface)] hover:border-blue-300 dark:hover:border-blue-800')}>
+                  <span className="flex items-center gap-2">
+                    <span className={'flex h-8 w-8 items-center justify-center rounded-xl text-sm font-extrabold ' + (method === option.value ? 'bg-blue-600 text-white' : 'bg-[var(--al-surface-soft)] text-[var(--al-text)]')}>{option.icon}</span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-extrabold text-[var(--al-text)]">{option.label}</span>
+                      <span className="mt-0.5 block text-[9px] font-medium text-[var(--al-muted)]">{option.meta}</span>
+                    </span>
+                  </span>
+                  <span className={'mt-3 block text-[9px] font-extrabold ' + (method === option.value ? 'text-blue-700 dark:text-blue-300' : 'text-[var(--al-muted)]')}>{method === option.value ? t('selected') : t('selectMethod')}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           {method === 'usdt_bep20' ? (
             <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/30">
               <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300">{t('sendUsdtToAddress')}</p><span className="rounded-full bg-white/70 px-2.5 py-1 text-[9px] font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-200">BEP-20</span></div>
