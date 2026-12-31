@@ -2542,3 +2542,12 @@ REVOKE ALL ON FUNCTION public.get_my_referrals() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_referrals() TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
+
+-- Phase 3 wallet/payment hardening is delivered as ordered, versioned migrations
+-- after this base setup file:
+-- 20261231104055_wallet_ledger_base.sql
+-- 20261231104058_wallet_financial_rpcs.sql
+-- 20261231104126_wallet_security_lockdown.sql
+-- 20261231104202_wallet_financial_rpc_repair.sql
+-- Run those migrations in timestamp order on a fresh installation. Never run
+-- this complete setup file against a populated Production database.

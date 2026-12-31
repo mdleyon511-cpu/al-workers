@@ -25,6 +25,7 @@ export default function Withdraw() {
   const [config, setConfig] = useState<PaymentConfig>(DEFAULT_PAYMENT_CONFIG);
   const [filter, setFilter] = useState<Filter>('all');
   const [refreshKey, setRefreshKey] = useState(0);
+  const requestKeyRef = useRef<{ signature: string; key: string } | null>(null);
   const { t } = useLang();
   const tRef = useRef(t);
   tRef.current = t;
@@ -79,16 +80,23 @@ export default function Withdraw() {
     setBusy(true);
     try {
       const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error(t('loginRequiredToSubmit'));
+      const requestSignature = JSON.stringify({ userId: user.id, amount: value, paymentMethod: method, address: address.trim(), receiverPhone: receiverPhone.trim() });
+      const idempotencyKey = requestKeyRef.current?.signature === requestSignature ? requestKeyRef.current.key : crypto.randomUUID();
+      requestKeyRef.current = { signature: requestSignature, key: idempotencyKey };
       if (method === 'usdt_bep20') {
-        const { error } = await supabase.rpc('request_withdrawal', { p_amount: value, p_address: address.trim() });
+        const { error } = await supabase.rpc('request_withdrawal', { p_amount: value, p_address: address.trim(), p_idempotency_key: idempotencyKey });
         if (error) throw error;
       } else {
         const { error } = await supabase.rpc('request_mobile_withdrawal', {
-          p_amount: value, p_payment_method: method, p_receiver_phone: receiverPhone.trim()
+          p_amount: value, p_payment_method: method, p_receiver_phone: receiverPhone.trim(), p_idempotency_key: idempotencyKey
         });
         if (error) throw error;
       }
 
+      requestKeyRef.current = null;
       notifyBalanceChanged();
       setSuccess(true); setMessage(t('requestSubmitted'));
       setAmount(''); setAddress(''); setReceiverPhone(''); setMethod('usdt_bep20'); setFilter('all');

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
@@ -26,6 +26,7 @@ export default function AddFund() {
   const [filter, setFilter] = useState<Filter>('all');
   const [copied, setCopied] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const requestKeyRef = useRef<{ signature: string; key: string } | null>(null);
   const { t } = useLang();
 
   const load = useCallback(async (initial = false) => {
@@ -81,18 +82,23 @@ export default function AddFund() {
       if (authError) throw authError;
       if (!user) throw new Error(t('loginRequiredToSubmit'));
 
+      const requestSignature = JSON.stringify({ userId: user.id, amount: value, paymentMethod: method, sender: sender.trim(), transactionReference: txHash.trim() });
+      const idempotencyKey = requestKeyRef.current?.signature === requestSignature ? requestKeyRef.current.key : crypto.randomUUID();
+      requestKeyRef.current = { signature: requestSignature, key: idempotencyKey };
+
       if (method === 'usdt_bep20') {
-        const { error } = await supabase.from('add_fund_requests').insert({
-          user: user.id, amount: value, sender_address: sender.trim(), tx_hash: txHash.trim(), payment_method: 'usdt_bep20'
+        const { error } = await supabase.rpc('create_usdt_add_fund_request', {
+          p_amount: value, p_sender_address: sender.trim(), p_tx_hash: txHash.trim(), p_idempotency_key: idempotencyKey
         });
         if (error) throw error;
       } else {
         const { error } = await supabase.rpc('create_mobile_add_fund_request', {
-          p_amount: value, p_payment_method: method, p_sender_phone: sender.trim(), p_tx_hash: txHash.trim()
+          p_amount: value, p_payment_method: method, p_sender_phone: sender.trim(), p_tx_hash: txHash.trim(), p_idempotency_key: idempotencyKey
         });
         if (error) throw error;
       }
 
+      requestKeyRef.current = null;
       setSuccess(true); setMessage(t('requestSubmitted'));
       setAmount(''); setSender(''); setTxHash(''); setMethod('usdt_bep20'); setFilter('all');
       setRefreshKey((key) => key + 1);

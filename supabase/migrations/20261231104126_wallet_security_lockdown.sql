@@ -1,0 +1,53 @@
+BEGIN;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.withdrawals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.add_fund_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_audit_logs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.transactions FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON TABLE public.withdrawals FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON TABLE public.add_fund_requests FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON TABLE public.settings FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON TABLE public.admin_audit_logs FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON TABLE public.transactions,public.withdrawals,public.add_fund_requests TO authenticated;
+GRANT SELECT ON TABLE public.settings TO anon,authenticated;
+GRANT SELECT ON TABLE public.admin_audit_logs TO authenticated;
+REVOKE TRUNCATE,REFERENCES,TRIGGER ON TABLE public.profiles FROM PUBLIC,anon,authenticated;
+REVOKE DELETE ON TABLE public.profiles FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.profiles TO authenticated;
+DROP POLICY IF EXISTS "transactions select" ON public.transactions;
+DROP POLICY IF EXISTS "Admins can manage all rows" ON public.transactions;
+DROP POLICY IF EXISTS "transactions read own or finance admins" ON public.transactions;
+CREATE POLICY "transactions read own or finance admins" ON public.transactions FOR SELECT TO authenticated
+USING("user"=(SELECT auth.uid()) OR public.is_admin() OR public.can('add_fund') OR public.can('withdrawals') OR public.can('audit_logs'));
+DROP POLICY IF EXISTS "withdrawals select" ON public.withdrawals;
+DROP POLICY IF EXISTS "withdrawals insert" ON public.withdrawals;
+DROP POLICY IF EXISTS "withdrawals update" ON public.withdrawals;
+DROP POLICY IF EXISTS "Admins can manage all rows" ON public.withdrawals;
+DROP POLICY IF EXISTS "withdrawals read own or authorized finance admins" ON public.withdrawals;
+CREATE POLICY "withdrawals read own or authorized finance admins" ON public.withdrawals FOR SELECT TO authenticated
+USING("user"=(SELECT auth.uid()) OR public.is_admin() OR public.can('withdrawals'));
+DROP POLICY IF EXISTS "funds select" ON public.add_fund_requests;
+DROP POLICY IF EXISTS "funds insert" ON public.add_fund_requests;
+DROP POLICY IF EXISTS "funds update" ON public.add_fund_requests;
+DROP POLICY IF EXISTS "add_fund_insert_own" ON public.add_fund_requests;
+DROP POLICY IF EXISTS "add_fund_select_own_or_admin" ON public.add_fund_requests;
+DROP POLICY IF EXISTS "add_fund_update_admin" ON public.add_fund_requests;
+DROP POLICY IF EXISTS "add fund requests read own or authorized admins" ON public.add_fund_requests;
+CREATE POLICY "add fund requests read own or authorized admins" ON public.add_fund_requests FOR SELECT TO authenticated
+USING("user"=(SELECT auth.uid()) OR public.is_admin() OR public.can('add_fund'));
+DROP POLICY IF EXISTS "settings write" ON public.settings;
+DROP POLICY IF EXISTS "Admins can manage all rows" ON public.settings;
+DROP POLICY IF EXISTS "admin audit logs read" ON public.admin_audit_logs;
+CREATE POLICY "admin audit logs read" ON public.admin_audit_logs FOR SELECT TO authenticated
+USING(public.is_admin() OR public.can('audit_logs'));
+DROP FUNCTION IF EXISTS public.create_mobile_add_fund_request(numeric,text,text,text);
+DROP FUNCTION IF EXISTS public.request_withdrawal(numeric,text);
+DROP FUNCTION IF EXISTS public.request_mobile_withdrawal(numeric,text,text);
+DROP FUNCTION IF EXISTS public.admin_verify_add_fund(uuid);
+DROP FUNCTION IF EXISTS public.admin_reject_add_fund(uuid);
+DROP FUNCTION IF EXISTS public.admin_complete_withdrawal(uuid);
+DROP FUNCTION IF EXISTS public.admin_adjust_balance(uuid,numeric,text);
+REVOKE ALL ON FUNCTION public.prevent_duplicate_add_fund_trx_id() FROM PUBLIC,anon,authenticated;
+NOTIFY pgrst,'reload schema';
+COMMIT;
