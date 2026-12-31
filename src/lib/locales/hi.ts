@@ -777,8 +777,8 @@ const hi: Partial<typeof en> = {
   receiverNagadNumberPlaceholder: "अपना Nagad नंबर दर्ज करें",
   senderBkashNumberPlaceholder: "अपना bKash नंबर दर्ज करें",
   senderNagadNumberPlaceholder: "अपना Nagad नंबर दर्ज करें",
-  minimumTaskReward: "प्रति टास्क न्यूनतम इनाम: $0.005 USDT",
-  minimumTaskRewardError: "हर टास्क का इनाम कम से कम $0.005 USDT होना चाहिए।",
+  minimumTaskReward: "प्रति टास्क न्यूनतम इनाम: $0.02 USDT",
+  minimumTaskRewardError: "हर टास्क का इनाम कम से कम $0.02 USDT होना चाहिए।",
 };
 
 export default hi;
