@@ -155,7 +155,7 @@ export default function Withdraw() {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (!user) throw new Error(t('loginRequiredToSubmit'));
-      const requestSignature = JSON.stringify({ userId: user.id, amount: value, paymentMethod: method, address: destinationAddress, receiverPhone: receiverPhone.trim(), saveAsDefault: shouldSaveDefault });
+      const requestSignature = JSON.stringify({ userId: user.id, amount: value, paymentMethod: method, address: destinationAddress, receiverPhone: receiverPhone.trim() });
       const idempotencyKey = requestKeyRef.current?.signature === requestSignature ? requestKeyRef.current.key : crypto.randomUUID();
       requestKeyRef.current = { signature: requestSignature, key: idempotencyKey };
       if (method === 'usdt_bep20') {
