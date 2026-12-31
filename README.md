@@ -92,3 +92,12 @@ dependency installation. Production database/RLS verification, authenticated
 wallet/admin transaction flows, physical mobile-device testing, and browser
 console checks must be completed against the confirmed AL Workers Supabase
 project before declaring the release fully verified.
+
+
+## Phase 13 — Task Reward Floor & RPC Hardening
+
+- The minimum per-worker task reward is **0.02 USDT** in the application and all seven UI languages.
+- The obsolete seven-argument `public.post_task` overload is removed. The current ten-argument RPC is retained with an empty `search_path`, authentication checks, and authenticated-only execute permission.
+- Task escrow, the 10% platform fee, profile balance locking, and transaction ledger behavior remain unchanged.
+- For an existing production database, apply `supabase/migration-13-reward-floor-and-legacy-overload.sql` after the private-proof migration. The matching timestamped Supabase CLI migration is stored under `supabase/migrations/`.
+- Fresh-install SQL (`schema.sql` and `master-fix.sql`) includes the same ten-argument function and removes the obsolete overload. Do not rerun a full setup SQL file on a populated production database.
