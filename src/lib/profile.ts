@@ -18,6 +18,8 @@ export function notifyBalanceChanged(): void {
  * a visitor's page load must never trigger global approval processing.
  */
 export function triggerAutoApprovals(_supabase: SupabaseClient): void {
+  // Keep the legacy call signature without making a client-side RPC.
+  void _supabase;
   // Intentionally empty. The database scheduler owns this workflow.
 }
 
