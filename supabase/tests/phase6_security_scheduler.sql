@@ -1,4 +1,4 @@
--- Read-only Phase 6 assertions. Run after migration 20261231152000.
+-- Read-only Phase 6 assertions. Run after the Phase 6 security and profile-directory migrations.
 DO $phase6_security_assertions$
 DECLARE
   v_job_count integer;
@@ -24,6 +24,60 @@ BEGIN
      OR has_table_privilege('anon', 'public.support_tickets', 'SELECT')
      OR has_table_privilege('anon', 'public.support_replies', 'SELECT') THEN
     RAISE EXCEPTION 'Anonymous private-table read privilege remains';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public'
+       AND c.relname = 'public_profiles'
+       AND c.relkind = 'r'
+       AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'public_profiles must be a real RLS-protected table';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.public_profiles', 'INSERT')
+     OR has_table_privilege('anon', 'public.public_profiles', 'UPDATE')
+     OR has_table_privilege('anon', 'public.public_profiles', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.public_profiles', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.public_profiles', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.public_profiles', 'DELETE')
+     OR NOT has_table_privilege('anon', 'public.public_profiles', 'SELECT')
+     OR NOT has_table_privilege('authenticated', 'public.public_profiles', 'SELECT') THEN
+    RAISE EXCEPTION 'public_profiles grants are incorrect';
+  END IF;
+
+  IF (SELECT count(*) FROM public.public_profiles) <> (SELECT count(*) FROM public.profiles)
+     OR EXISTS (
+       SELECT 1 FROM public.profiles AS p
+        WHERE NOT EXISTS (SELECT 1 FROM public.public_profiles AS pp WHERE pp.id = p.id AND pp.username = p.username)
+     ) THEN
+    RAISE EXCEPTION 'public profile directory is out of sync with profiles';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_views
+     WHERE schemaname = 'public' AND viewname = 'public_profiles'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY DEFINER public_profiles view still exists';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'tasks_poster_fkey'
+       AND conrelid = 'public.tasks'::regclass
+       AND confrelid = 'public.public_profiles'::regclass
+       AND convalidated
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'submissions_worker_fkey'
+       AND conrelid = 'public.submissions'::regclass
+       AND confrelid = 'public.public_profiles'::regclass
+       AND convalidated
+  ) THEN
+    RAISE EXCEPTION 'PostgREST public profile relationships are not validated';
   END IF;
 
   IF has_function_privilege('anon', 'public.report_user(uuid,uuid,text)', 'EXECUTE')
@@ -66,7 +120,7 @@ BEGIN
     RAISE EXCEPTION 'Anonymous execution remains on a public SECURITY DEFINER function';
   END IF;
 
-  RAISE NOTICE 'PASS: direct write lockdown, private anon read lockdown, definer RPC grants, and pg_cron schedule';
+  RAISE NOTICE 'PASS: direct write lockdown, private anon read lockdown, safe public profile table and FK relationships, definer RPC grants, and pg_cron schedule';
 END;
 $phase6_security_assertions$;
 
