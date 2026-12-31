@@ -76,6 +76,6 @@ SELECT
   (SELECT count(*) FROM public.tasks WHERE price < 0.02)::integer AS historical_below_floor_tasks,
   (SELECT count(*) FROM public.wallet_ledger_entries)::integer AS ledger_rows,
   (SELECT count(*) FROM storage.objects WHERE bucket_id = 'proofs')::integer AS proof_objects,
-  (SELECT public) AS proof_bucket_is_public
-FROM storage.buckets
-WHERE id = 'proofs';
+  b.public AS proof_bucket_is_public
+FROM storage.buckets AS b
+WHERE b.id = 'proofs';
