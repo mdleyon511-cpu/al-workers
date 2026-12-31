@@ -681,8 +681,8 @@ const en = {
   receiverNagadNumberPlaceholder: "Enter your Nagad number",
   senderBkashNumberPlaceholder: "Enter your bKash number",
   senderNagadNumberPlaceholder: "Enter your Nagad number",
-  minimumTaskReward: "Minimum reward: $0.005 USDT per task",
-  minimumTaskRewardError: "Each task must pay at least $0.005 USDT.",
+  minimumTaskReward: "Minimum reward: $0.02 USDT per task",
+  minimumTaskRewardError: "Each task must pay at least $0.02 USDT.",
 } satisfies Dictionary;
 
 export default en;
