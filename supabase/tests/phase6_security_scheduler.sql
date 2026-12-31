@@ -64,6 +64,22 @@ BEGIN
     RAISE EXCEPTION 'SECURITY DEFINER public_profiles view still exists';
   END IF;
 
+  IF has_table_privilege('anon', 'public.device_bonus_claims', 'SELECT')
+     OR has_table_privilege('anon', 'public.device_bonus_claims', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.device_bonus_claims', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.device_bonus_claims', 'INSERT')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'device_bonus_claims'
+          AND policyname = 'device_bonus_claims_deny_api'
+          AND cmd = 'ALL'
+          AND qual = 'false'
+          AND with_check = 'false'
+     ) THEN
+    RAISE EXCEPTION 'Internal device bonus claims API access is not explicitly denied';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
      WHERE conname = 'tasks_poster_fkey'
