@@ -91,7 +91,7 @@ export default function Home() {
               <Link href="/signup" className="al-button-primary">{copy.hero.primary}<span aria-hidden="true">→</span></Link>
               <Link href="/signup" className="al-button-secondary">{copy.hero.secondary}</Link>
             </div>
-            <div className="al-home-login-note"><span>✓</span> {copy.hero.signIn}: <Link href="/login">{copy.nav.contact==='Contact'?'Login':copy.hero.signIn}</Link></div>
+            <div className="al-home-login-note"><span>✓</span> <Link href="/login">{copy.hero.signIn}</Link></div>
             <div className="al-home-quick-links"><Link href="/about">{copy.nav.about} ↗</Link><Link href="/how-it-works">{copy.nav.how} ↗</Link></div>
           </div>
           <DashboardIllustration copy={copy}/>

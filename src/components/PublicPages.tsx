@@ -33,11 +33,11 @@ function StepCard({ step, index }: { step:PublicStep; index:number }) {
   );
 }
 
-function StepSection({ title, description, steps, variant }: { title:string; description:string; steps:PublicStep[]; variant:'worker'|'advertiser' }) {
+function StepSection({ eyebrow, title, description, steps, variant }: { eyebrow:string; title:string; description:string; steps:PublicStep[]; variant:'worker'|'advertiser' }) {
   return (
     <section className={'al-detail-step-section al-detail-step-'+variant}>
       <div className="al-section-heading">
-        <span className="al-section-kicker">{variant==='worker'?'01':'02'} / {variant==='worker'?'WORKER FLOW':'ADVERTISER FLOW'}</span>
+        <span className="al-section-kicker">{variant==='worker'?'01':'02'} / {eyebrow}</span>
         <h2>{title}</h2>
         <p>{description}</p>
       </div>
@@ -134,8 +134,8 @@ export function HowItWorksContent() {
       <PublicNav/>
       <PageHero eyebrow={copy.how.eyebrow} title={copy.how.title} description={copy.how.intro} action={<div className="al-public-hero-actions"><Link href="/signup" className="al-button-primary">{copy.hero.primary} →</Link><Link href="/faq" className="al-button-secondary">{copy.nav.faq}</Link></div>}/>
       <div className="al-how-content">
-        <StepSection title={copy.worker.title} description={copy.worker.description} steps={copy.worker.steps} variant="worker"/>
-        <StepSection title={copy.advertiser.title} description={copy.advertiser.description} steps={copy.advertiser.steps} variant="advertiser"/>
+        <StepSection eyebrow={copy.worker.eyebrow} title={copy.worker.title} description={copy.worker.description} steps={copy.worker.steps} variant="worker"/>
+        <StepSection eyebrow={copy.advertiser.eyebrow} title={copy.advertiser.title} description={copy.advertiser.description} steps={copy.advertiser.steps} variant="advertiser"/>
       </div>
       <section className="al-public-cta"><div><h2>{copy.cta.title}</h2><p>{copy.cta.description}</p></div><div className="al-public-hero-actions"><Link href="/signup" className="al-button-primary">{copy.cta.worker} →</Link><Link href="/signup" className="al-button-secondary">{copy.cta.advertiser} →</Link></div></section>
       <PublicFooter/>
