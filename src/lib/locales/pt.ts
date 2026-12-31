@@ -777,8 +777,8 @@ const pt: typeof en = {
   receiverNagadNumberPlaceholder: "Digite seu número do Nagad",
   senderBkashNumberPlaceholder: "Digite seu número do bKash",
   senderNagadNumberPlaceholder: "Digite seu número do Nagad",
-  minimumTaskReward: "Recompensa mínima: $0.005 USDT por tarefa",
-  minimumTaskRewardError: "Cada tarefa deve pagar pelo menos $0.005 USDT.",
+  minimumTaskReward: "Recompensa mínima: $0.02 USDT por tarefa",
+  minimumTaskRewardError: "Cada tarefa deve pagar pelo menos $0.02 USDT.",
 };
 
 export default pt;
