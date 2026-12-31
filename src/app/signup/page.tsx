@@ -9,6 +9,12 @@ import { getOrCreateDeviceId } from '@/lib/device';
 import { useLang } from '@/lib/i18n';
 import AuthLayout from '@/components/AuthLayout';
 
+function getSafeNextPath(value: string | null) {
+  return value && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') && !value.startsWith('/auth/')
+    ? value
+    : '/dashboard';
+}
+
 function SignupForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -18,6 +24,7 @@ function SignupForm() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [referral, setReferral] = useState(() => params.get('ref') || '');
+  const nextPath = getSafeNextPath(params.get('next'));
   const [captchaOk, setCaptchaOk] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -51,7 +58,7 @@ function SignupForm() {
         password,
         options: {
           data: { name: name.trim(), username: username.trim(), referral_code: referral.trim(), device_id: getOrCreateDeviceId() },
-          emailRedirectTo: window.location.origin + '/auth/callback'
+          emailRedirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(nextPath)
         }
       });
 
@@ -76,7 +83,7 @@ function SignupForm() {
       const supabase = createClient();
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin + '/auth/callback' }
+        options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(nextPath) }
       });
 
       if (oauthError) {
@@ -97,7 +104,7 @@ function SignupForm() {
         title={t('checkYourEmail')}
         description={t('verificationEmailSentDescription')}
         footer={
-          <Link href="/login" className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
+          <Link href={nextPath === '/dashboard' ? '/login' : '/login?next=' + encodeURIComponent(nextPath)} className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
             {t('backToLogin')}
           </Link>
         }
@@ -109,7 +116,7 @@ function SignupForm() {
           <p className="mt-4 text-sm font-bold text-emerald-900 dark:text-emerald-200">{email}</p>
           <p className="mt-2 text-sm leading-6 text-emerald-800 dark:text-emerald-300">{t('verificationEmailSentTip')}</p>
         </div>
-        <button type="button" onClick={() => router.push('/login')} className="al-control al-control-primary mt-5 min-h-12 w-full rounded-xl">
+        <button type="button" onClick={() => router.push(nextPath === '/dashboard' ? '/login' : '/login?next=' + encodeURIComponent(nextPath))} className="al-control al-control-primary mt-5 min-h-12 w-full rounded-xl">
           {t('backToLogin')}
         </button>
       </AuthLayout>

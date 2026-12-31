@@ -121,7 +121,6 @@ export function AboutContent() {
         </div>
       </section>
       <section className="al-public-cta"><div><h2>{copy.cta.title}</h2><p>{copy.cta.description}</p></div><div className="al-public-hero-actions"><Link href="/signup" className="al-button-primary">{copy.cta.worker} →</Link><Link href="/signup" className="al-button-secondary">{copy.cta.advertiser} →</Link></div></section>
-      <PublicFooter/>
     </div>
   );
 }
@@ -138,7 +137,6 @@ export function HowItWorksContent() {
         <StepSection eyebrow={copy.advertiser.eyebrow} title={copy.advertiser.title} description={copy.advertiser.description} steps={copy.advertiser.steps} variant="advertiser"/>
       </div>
       <section className="al-public-cta"><div><h2>{copy.cta.title}</h2><p>{copy.cta.description}</p></div><div className="al-public-hero-actions"><Link href="/signup" className="al-button-primary">{copy.cta.worker} →</Link><Link href="/signup" className="al-button-secondary">{copy.cta.advertiser} →</Link></div></section>
-      <PublicFooter/>
     </div>
   );
 }
@@ -167,7 +165,6 @@ export function FaqContent() {
         ))}
       </div>
       <section className="al-public-cta"><div><h2>{copy.contact.title}</h2><p>{copy.contact.intro}</p></div><Link href="/contact" className="al-button-primary">{copy.nav.contact} →</Link></section>
-      <PublicFooter/>
     </div>
   );
 }
@@ -183,7 +180,6 @@ export function ContactContent() {
         <section className="al-contact-card"><span className="al-public-feature-icon" aria-hidden="true">✉</span><h2>{copy.contact.supportTitle}</h2><p>{copy.contact.support}</p><div className="al-public-hero-actions"><Link href="/login" className="al-button-primary">{copy.contact.login} →</Link><Link href="/faq" className="al-button-secondary">{copy.contact.faq}</Link></div></section>
         <aside className="al-contact-note"><span className="al-section-kicker">ACCOUNT SAFETY</span><h2>{copy.faq.items[7].category}</h2><p>{copy.contact.note}</p></aside>
       </div>
-      <PublicFooter/>
     </div>
   );
 }

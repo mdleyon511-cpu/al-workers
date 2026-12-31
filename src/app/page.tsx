@@ -6,14 +6,41 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { PUBLIC_CONTENT, type PublicCopy } from '@/lib/public-content';
-import { PublicFooter, PublicNav } from '@/components/PublicPages';
+import { LANDING_ROLES } from '@/lib/landing-roles';
+import { PublicNav } from '@/components/PublicPages';
 
-function StepCard({title,description,index}:{title:string;description:string;index:number}) {
-  return <article className="al-home-step-card">
-    <span className="al-home-step-index">{String(index+1).padStart(2,'0')}</span>
-    <div><h3>{title}</h3><p>{description}</p></div>
+function StepCard({title,description,index,role}:{title:string;description:string;index:number;role:'worker'|'advertiser'}) {
+  const workerIcons = [
+    'M16 20v-1.5a4.5 4.5 0 00-4.5-4.5h-3A4.5 4.5 0 004 18.5V20m6-10a4 4 0 110-8 4 4 0 010 8zm8-3h4m-2-2v4',
+    'M20 20l-4.5-4.5m2-5.5a7 7 0 11-14 0 7 7 0 0114 0z',
+    'M7 3h8l4 4v14H7a2 2 0 01-2-2V5a2 2 0 012-2zm8 0v5h4M9 13h6m-6 4h6',
+    'M4 12l5 5L20 6',
+    'M5 4h14v16H5zM8 9h8M8 13h5m-5 4h8',
+    'M3 7h18v12H3zM3 10h18m4-3V5a2 2 0 00-2-2H7'
+  ];
+  const advertiserIcons = [
+    'M16 20v-1.5a4.5 4.5 0 00-4.5-4.5h-3A4.5 4.5 0 004 18.5V20m6-10a4 4 0 110-8 4 4 0 010 8z',
+    'M7 3h8l4 4v14H7a2 2 0 01-2-2V5a2 2 0 012-2zm8 0v5h4M9 13h6m-6 4h6',
+    'M12 2v20m7-16H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H5',
+    'M4 5h16v14H4zM4 9h16m-12 4h4',
+    'M5 4h14v16H5zM8 10l2.5 2.5L16 7m-8 9h8',
+    'M3 19V5m0 14h18M7 15l4-4 3 2 6-7'
+  ];
+  const iconPath = (role === 'worker' ? workerIcons : advertiserIcons)[index] || workerIcons[0];
+  return <article className={'al-home-role-step al-home-role-step-'+role}>
+    <span className="al-home-step-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPath}/></svg>
+    </span>
+    <div className="al-home-role-step-content">
+      <div className="al-home-role-step-title">
+        <span className="al-home-step-index">{String(index+1).padStart(2,'0')}</span>
+        <h3>{title}</h3>
+      </div>
+      <p>{description}</p>
+    </div>
   </article>;
 }
+
 function FeatureCard({title,description,index}:{title:string;description:string;index:number}) {
   const symbols=['⌕','▦','◫','✓','◈','↗'];
   return <article className="al-home-feature-card">
@@ -60,6 +87,7 @@ function DashboardIllustration({copy}:{copy:PublicCopy}) {
 export default function Home() {
   const {lang}=useLang();
   const copy=PUBLIC_CONTENT[lang];
+  const roleCopy=LANDING_ROLES[lang];
   const router=useRouter();
 
   // Preserve the existing signed-in redirect without hiding public HTML behind a loading skeleton.
@@ -99,32 +127,72 @@ export default function Home() {
         <div className="al-home-hero-bottom" aria-hidden="true"><span/><span/><span/></div>
       </section>
 
-      <section className="al-home-workflows" id="workflows">
-        <SectionHeading eyebrow={copy.worker.eyebrow+' / '+copy.advertiser.eyebrow} title={lang==='bn'?'Worker ও Advertiser-এর জন্য আলাদা Workflow':'A clear workflow for every role'} description={copy.how.intro}/>
-        <div className="al-home-role-grid">
-          <div className="al-home-role-card al-home-role-worker">
-            <div className="al-home-role-head"><span className="al-role-symbol">W</span><div><span>{copy.worker.eyebrow}</span><h2>{copy.worker.title}</h2></div></div>
-            <p className="al-home-role-description">{copy.worker.description}</p>
-            <ol>{copy.worker.steps.map((step,index)=><StepCard key={step.title} {...step} index={index}/>)}</ol>
-            <Link href="/signup" className="al-text-link">{copy.worker.cta} <span aria-hidden="true">→</span></Link>
-          </div>
-          <div className="al-home-role-card al-home-role-advertiser">
-            <div className="al-home-role-head"><span className="al-role-symbol">A</span><div><span>{copy.advertiser.eyebrow}</span><h2>{copy.advertiser.title}</h2></div></div>
-            <p className="al-home-role-description">{copy.advertiser.description}</p>
-            <ol>{copy.advertiser.steps.map((step,index)=><StepCard key={step.title} {...step} index={index}/>)}</ol>
-            <Link href="/signup" className="al-text-link">{copy.advertiser.cta} <span aria-hidden="true">→</span></Link>
-          </div>
+      <section className="al-home-intro" id="roles">
+        <SectionHeading eyebrow={copy.worker.eyebrow+' / '+copy.advertiser.eyebrow} title={roleCopy.introTitle} description={roleCopy.introDescription}/>
+        <div className="al-home-intro-grid">
+          <article className="al-home-intro-card al-home-intro-worker">
+            <span className="al-role-symbol" aria-hidden="true">W</span>
+            <span className="al-home-intro-kicker">{copy.worker.eyebrow}</span>
+            <h2>{roleCopy.workerTitle}</h2>
+            <p>{roleCopy.workerDescription}</p>
+            <Link href="/signup" className="al-text-link">{roleCopy.workerCta} <span aria-hidden="true">→</span></Link>
+          </article>
+          <article className="al-home-intro-card al-home-intro-advertiser">
+            <span className="al-role-symbol" aria-hidden="true">A</span>
+            <span className="al-home-intro-kicker">{copy.advertiser.eyebrow}</span>
+            <h2>{roleCopy.advertiserTitle}</h2>
+            <p>{roleCopy.advertiserDescription}</p>
+            <Link href="/signup?next=%2Fpost-task" className="al-text-link">{roleCopy.advertiserCta} <span aria-hidden="true">→</span></Link>
+          </article>
+        </div>
+      </section>
+
+      <section className="al-home-role-flow al-home-role-flow-worker" id="worker-how-it-works">
+        <div className="al-home-role-flow-heading">
+          <div className="al-home-role-flow-icon" aria-hidden="true">W</div>
+          <div><span className="al-section-kicker">{copy.worker.eyebrow}</span><h2>{roleCopy.workerTitle}</h2><p>{roleCopy.workerDescription}</p></div>
+        </div>
+        <div className="al-home-role-step-grid">
+          {roleCopy.workerSteps.map((step,index)=><StepCard key={step.title} {...step} index={index} role="worker"/>)}
+        </div>
+        <Link href="/signup" className="al-button-primary al-home-role-cta">{roleCopy.workerCta} <span aria-hidden="true">→</span></Link>
+      </section>
+
+      <section className="al-home-role-flow al-home-role-flow-advertiser" id="advertiser-how-it-works">
+        <div className="al-home-role-flow-heading">
+          <div className="al-home-role-flow-icon" aria-hidden="true">A</div>
+          <div><span className="al-section-kicker">{copy.advertiser.eyebrow}</span><h2>{roleCopy.advertiserTitle}</h2><p>{roleCopy.advertiserDescription}</p></div>
+        </div>
+        <div className="al-home-role-step-grid">
+          {roleCopy.advertiserSteps.map((step,index)=><StepCard key={step.title} {...step} index={index} role="advertiser"/>)}
+        </div>
+        <div className="al-home-advertiser-actions">
+          <Link href="/signup?next=%2Fpost-task" className="al-button-primary">{roleCopy.advertiserCta} <span aria-hidden="true">→</span></Link>
+          <Link href="/login?next=%2Fpost-task" className="al-button-secondary">{copy.hero.signIn}</Link>
         </div>
       </section>
 
       <section className="al-home-features" id="features">
-        <SectionHeading eyebrow={copy.features.eyebrow} title={copy.features.title} description={copy.features.description}/>
-        <div className="al-home-feature-grid">{copy.features.items.map((item,index)=><FeatureCard key={item.title} {...item} index={index}/>)}</div>
+        <SectionHeading eyebrow={roleCopy.featuresEyebrow} title={roleCopy.featuresTitle} description={roleCopy.featuresDescription}/>
+        <div className="al-home-feature-grid">{roleCopy.advertiserFeatures.map((item,index)=><FeatureCard key={item.title} {...item} index={index}/>)}</div>
       </section>
 
-      <section className="al-home-trust">
-        <div className="al-trust-visual" aria-hidden="true"><div className="al-trust-orbit"/><div className="al-trust-check">✓</div><span>WORKFLOW</span><span>STATUS</span><span>HISTORY</span></div>
-        <div><span className="al-section-kicker">AL WORKERS / TRANSPARENCY</span><h2>{copy.trust.title}</h2><p>{copy.trust.description}</p><Link href="/faq" className="al-text-link">{copy.nav.faq} <span aria-hidden="true">→</span></Link></div>
+      <section className="al-home-why" id="why-al-workers">
+        <div className="al-home-why-visual" aria-hidden="true">
+          <div className="al-trust-orbit"/>
+          <div className="al-trust-check">✓</div>
+          <span>WORKFLOW</span><span>STATUS</span><span>HISTORY</span>
+        </div>
+        <div className="al-home-why-copy">
+          <span className="al-section-kicker">{roleCopy.whyEyebrow}</span>
+          <h2>{roleCopy.whyTitle}</h2>
+          <p className="al-home-why-description">{roleCopy.whyDescription}</p>
+          <div className="al-home-why-points">
+            {roleCopy.whyPoints.map((item,index)=><article key={item.title}>
+              <span>{String(index+1).padStart(2,'0')}</span><div><h3>{item.title}</h3><p>{item.description}</p></div>
+            </article>)}
+          </div>
+        </div>
       </section>
 
       <section className="al-home-faq" id="faq-preview">
@@ -136,7 +204,6 @@ export default function Home() {
         <div><span className="al-section-kicker">AL WORKERS</span><h2>{copy.cta.title}</h2><p>{copy.cta.description}</p></div>
         <div className="al-home-hero-actions"><Link href="/signup" className="al-button-primary">{copy.cta.worker} →</Link><Link href="/signup" className="al-button-secondary">{copy.cta.advertiser} →</Link></div>
       </section>
-      <PublicFooter/>
     </div>
   );
 }

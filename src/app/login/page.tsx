@@ -1,19 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import AuthLayout from '@/components/AuthLayout';
 
-export default function Login() {
+function getSafeNextPath(value: string | null) {
+  return value && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') && !value.startsWith('/auth/')
+    ? value
+    : '/dashboard';
+}
+
+function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const router = useRouter();
+  const params = useSearchParams();
+  const nextPath = getSafeNextPath(params.get('next'));
   const { t } = useLang();
 
   async function login(event: FormEvent<HTMLFormElement>) {
@@ -31,7 +39,7 @@ export default function Login() {
         return;
       }
 
-      router.replace('/dashboard');
+      router.replace(nextPath);
       router.refresh();
     } catch (loginError) {
       console.error('[login] sign in failed:', loginError);
@@ -48,7 +56,7 @@ export default function Login() {
       const supabase = createClient();
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin + '/auth/callback' }
+        options: { redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent(nextPath) }
       });
 
       if (oauthError) {
@@ -70,7 +78,7 @@ export default function Login() {
       footer={
         <>
           {t('noAccountYet')}{' '}
-          <Link href="/signup" className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
+          <Link href={nextPath === '/dashboard' ? '/signup' : '/signup?next=' + encodeURIComponent(nextPath)} className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
             {t('createFreeAccount')}
           </Link>
         </>
@@ -153,4 +161,8 @@ export default function Login() {
       </form>
     </AuthLayout>
   );
+}
+
+export default function Login() {
+  return <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}><LoginForm /></Suspense>;
 }
