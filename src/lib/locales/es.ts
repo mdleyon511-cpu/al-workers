@@ -777,8 +777,8 @@ const es: Partial<typeof en> = {
   receiverNagadNumberPlaceholder: "Ingrese su número Nagad",
   senderBkashNumberPlaceholder: "Ingrese su número bKash",
   senderNagadNumberPlaceholder: "Ingrese su número Nagad",
-  minimumTaskReward: "Recompensa mínima: $0.005 USDT por tarea",
-  minimumTaskRewardError: "Cada tarea debe pagar al menos $0.005 USDT.",
+  minimumTaskReward: "Recompensa mínima: $0.02 USDT por tarea",
+  minimumTaskRewardError: "Cada tarea debe pagar al menos $0.02 USDT.",
 };
 
 export default es;
