@@ -14,6 +14,10 @@ type Filter = 'all' | 'pending' | 'complete' | 'rejected';
 export default function Withdraw() {
   const [amount, setAmount] = useState('');
   const [address, setAddress] = useState('');
+  const [savedAddress, setSavedAddress] = useState('');
+  const [addressMode, setAddressMode] = useState<'saved' | 'another'>('another');
+  const [saveAsDefault, setSaveAsDefault] = useState(false);
+  const [walletBusy, setWalletBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [success, setSuccess] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,17 +40,25 @@ export default function Withdraw() {
       const supabase = createClient();
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
-      if (!user) { setRequests([]); setBalance(0); return; }
-      const [profile, history, paymentConfig] = await Promise.all([
+      if (!user) {
+        setRequests([]); setBalance(0); setSavedAddress(''); setAddressMode('another');
+        return;
+      }
+      const [profile, history, paymentConfig, savedWallet] = await Promise.all([
         ensureProfile(supabase, user),
         supabase.from('withdrawals').select('*').eq('user', user.id).order('created_at', { ascending: false }).limit(50),
-        loadPaymentConfig(supabase)
+        loadPaymentConfig(supabase),
+        supabase.from('saved_withdrawal_wallets').select('wallet_address').eq('user_id', user.id).maybeSingle()
       ]);
       if (!profile) throw new Error(tRef.current('profileLoadError'));
       if (history.error) throw history.error;
+      if (savedWallet.error) throw savedWallet.error;
+      const defaultAddress = String(savedWallet.data?.wallet_address || '');
       setBalance(Number(profile.balance || 0));
       setRequests(history.data || []);
       setConfig(paymentConfig);
+      setSavedAddress(defaultAddress);
+      setAddressMode(defaultAddress ? 'saved' : 'another');
     } catch (error: any) {
       console.error('[withdraw] load failed:', error);
       setSuccess(false);
@@ -61,10 +73,67 @@ export default function Withdraw() {
 
   const visibleRequests = useMemo(() => requests.filter((item) => filter === 'all' || item.status === filter), [requests, filter]);
   const estimatedBdt = Math.max(0, Number(amount) || 0) * config.usdtBdtRate;
+  const destinationAddress = method === 'usdt_bep20'
+    ? (addressMode === 'saved' && savedAddress ? savedAddress : address.trim())
+    : '';
   const filters: { value: Filter; label: string }[] = [
     { value: 'all', label: t('allRequests') }, { value: 'pending', label: t('pending') },
     { value: 'complete', label: t('complete') }, { value: 'rejected', label: t('rejected') }
   ];
+
+  async function saveDefaultAddress() {
+    const candidate = address.trim();
+    setMessage('');
+    if (!isBep20Address(candidate)) { setSuccess(false); setMessage(t('invalidBep20Address')); return; }
+    if (savedAddress && savedAddress.toLowerCase() !== candidate.toLowerCase() && !window.confirm(t('confirmReplaceSavedAddress'))) return;
+    setWalletBusy(true);
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error(t('loginRequiredToSubmit'));
+      const { error } = await supabase.from('saved_withdrawal_wallets').upsert(
+        { user_id: user.id, wallet_address: candidate }, { onConflict: 'user_id' }
+      );
+      if (error) throw error;
+      setSavedAddress(candidate);
+      setAddress(candidate);
+      setAddressMode('saved');
+      setSaveAsDefault(false);
+      setSuccess(true);
+      setMessage(savedAddress ? t('savedAddressUpdated') : t('savedAddressSaved'));
+    } catch (error: any) {
+      console.error('[withdraw] save default wallet failed:', error);
+      setSuccess(false); setMessage(error?.message || t('walletSaveError'));
+    } finally { setWalletBusy(false); }
+  }
+
+  async function deleteSavedAddress() {
+    if (!savedAddress || !window.confirm(t('confirmDeleteSavedAddress'))) return;
+    setWalletBusy(true); setMessage('');
+    try {
+      const supabase = createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error(t('loginRequiredToSubmit'));
+      const { error } = await supabase.from('saved_withdrawal_wallets').delete().eq('user_id', user.id);
+      if (error) throw error;
+      setSavedAddress(''); setAddress(''); setAddressMode('another'); setSaveAsDefault(false);
+      setSuccess(true); setMessage(t('savedAddressDeleted'));
+    } catch (error: any) {
+      console.error('[withdraw] delete saved wallet failed:', error);
+      setSuccess(false); setMessage(error?.message || t('walletDeleteError'));
+    } finally { setWalletBusy(false); }
+  }
+
+  async function copySavedAddress() {
+    try {
+      await navigator.clipboard.writeText(savedAddress);
+      setSuccess(true); setMessage(t('addressCopied'));
+    } catch {
+      setSuccess(false); setMessage(t('addressCopyError'));
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,7 +143,10 @@ export default function Withdraw() {
       setSuccess(false); setMessage(t('minWithdraw')); return;
     }
     if (value > balance) { setSuccess(false); setMessage(t('insufficientBalance')); return; }
-    if (method === 'usdt_bep20' && !address.trim()) { setSuccess(false); setMessage(t('address')); return; }
+    if (method === 'usdt_bep20' && !isBep20Address(destinationAddress)) { setSuccess(false); setMessage(t('invalidBep20Address')); return; }
+    if (method === 'usdt_bep20' && !window.confirm(t('confirmNetworkBeforeWithdraw'))) return;
+    const shouldSaveDefault = method === 'usdt_bep20' && addressMode === 'another' && saveAsDefault;
+    if (shouldSaveDefault && savedAddress && savedAddress.toLowerCase() !== destinationAddress.toLowerCase() && !window.confirm(t('confirmReplaceSavedAddress'))) return;
     if (method !== 'usdt_bep20' && !receiverPhone.trim()) { setSuccess(false); setMessage(t('receiverPhone')); return; }
 
     setBusy(true);
@@ -83,11 +155,21 @@ export default function Withdraw() {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (!user) throw new Error(t('loginRequiredToSubmit'));
-      const requestSignature = JSON.stringify({ userId: user.id, amount: value, paymentMethod: method, address: address.trim(), receiverPhone: receiverPhone.trim() });
+      const requestSignature = JSON.stringify({ userId: user.id, amount: value, paymentMethod: method, address: destinationAddress, receiverPhone: receiverPhone.trim(), saveAsDefault: shouldSaveDefault });
       const idempotencyKey = requestKeyRef.current?.signature === requestSignature ? requestKeyRef.current.key : crypto.randomUUID();
       requestKeyRef.current = { signature: requestSignature, key: idempotencyKey };
       if (method === 'usdt_bep20') {
-        const { error } = await supabase.rpc('request_withdrawal', { p_amount: value, p_address: address.trim(), p_idempotency_key: idempotencyKey });
+        if (shouldSaveDefault) {
+          const { error: saveError } = await supabase.from('saved_withdrawal_wallets').upsert(
+            { user_id: user.id, wallet_address: destinationAddress }, { onConflict: 'user_id' }
+          );
+          if (saveError) throw saveError;
+          setSavedAddress(destinationAddress);
+          setAddressMode('saved');
+          setAddress(destinationAddress);
+          setSaveAsDefault(false);
+        }
+        const { error } = await supabase.rpc('request_withdrawal', { p_amount: value, p_address: destinationAddress, p_idempotency_key: idempotencyKey });
         if (error) throw error;
       } else {
         const { error } = await supabase.rpc('request_mobile_withdrawal', {
@@ -131,12 +213,65 @@ export default function Withdraw() {
         <form onSubmit={submit} className="al-card space-y-5 p-4 sm:p-6">
           <div><p className="al-page-eyebrow">{t('withdrawalDetails')}</p><h2 className="mt-1 text-lg font-extrabold">{t('createWithdrawRequest')}</h2><p className="mt-1 text-xs text-[var(--al-muted)]">{t('withdrawRequestDescription')}</p></div>
           <label className="block space-y-1.5 text-xs font-bold"><span>{t('paymentMethod')}</span>
-            <select value={method} onChange={(event) => { setMethod(event.target.value as PaymentMethod); setAddress(''); setReceiverPhone(''); setMessage(''); }} className="al-field min-h-11 text-sm">
+            <select value={method} onChange={(event) => { setMethod(event.target.value as PaymentMethod); setAddress(''); setReceiverPhone(''); setSaveAsDefault(false); setAddressMode(savedAddress ? 'saved' : 'another'); setMessage(''); }} className="al-field min-h-11 text-sm">
               <option value="usdt_bep20">{t('usdtBep20')}</option>
               {config.bkashEnabled && config.bkashNumber && <option value="bkash">{t('bkash')}</option>}
               {config.nagadEnabled && config.nagadNumber && <option value="nagad">{t('nagad')}</option>}
             </select>
           </label>
+          {method === 'usdt_bep20' && (
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-blue-800 dark:text-blue-300">{t('walletNetworkTitle')}</p>
+                <p className="mt-1 text-sm font-extrabold text-blue-950 dark:text-blue-100">{t('walletNetworkName')}</p>
+                <p className="mt-2 text-[10px] leading-5 text-blue-800 dark:text-blue-300">{t('confirmNetworkBeforeWithdraw')}</p>
+                <p className="mt-1 text-[10px] leading-5 text-blue-800 dark:text-blue-300">{t('walletAddressHelp')}</p>
+              </div>
+
+              {savedAddress ? (
+                <div className="rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold">{t('savedWalletAddress')}</p>
+                    <span className="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{t('defaultAddress')}</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <code className="min-w-0 break-all text-xs font-semibold">{maskWalletAddress(savedAddress)}</code>
+                    <button type="button" onClick={copySavedAddress} className="al-control min-h-9 rounded-lg px-3 text-[10px]">{t('copyAddress')}</button>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" disabled={walletBusy || busy} onClick={() => { setAddressMode('another'); setAddress(savedAddress); setSaveAsDefault(true); }} className="al-control min-h-9 rounded-lg px-3 text-[10px] disabled:opacity-50">{t('editSavedAddress')}</button>
+                    <button type="button" disabled={walletBusy || busy} onClick={deleteSavedAddress} className="al-control min-h-9 rounded-lg px-3 text-[10px] text-rose-600 disabled:opacity-50 dark:text-rose-300">{t('deleteSavedAddress')}</button>
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-[var(--al-border)] p-3 text-xs leading-5 text-[var(--al-muted)]">{t('noSavedWalletAddress')}</p>
+              )}
+
+              {savedAddress && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => { setAddressMode('saved'); setAddress(savedAddress); setSaveAsDefault(false); }} aria-pressed={addressMode === 'saved'} className={'min-h-10 rounded-xl border px-3 text-xs font-bold ' + (addressMode === 'saved' ? 'border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200' : 'border-[var(--al-border)] bg-[var(--al-surface)] text-[var(--al-muted)]')}>{t('useSavedAddress')}</button>
+                  <button type="button" onClick={() => { setAddressMode('another'); setAddress(''); setSaveAsDefault(false); }} aria-pressed={addressMode === 'another'} className={'min-h-10 rounded-xl border px-3 text-xs font-bold ' + (addressMode === 'another' ? 'border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-200' : 'border-[var(--al-border)] bg-[var(--al-surface)] text-[var(--al-muted)]')}>{t('useAnotherAddress')}</button>
+                </div>
+              )}
+
+              {(!savedAddress || addressMode === 'another') && (
+                <div className="space-y-2">
+                  <label className="block space-y-1.5 text-xs font-bold">
+                    <span>{t('withdrawalWalletAddress')}</span>
+                    <input required value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t('address')} className="al-field min-h-12 font-mono text-xs" />
+                  </label>
+                  <p className="text-[10px] leading-5 text-[var(--al-muted)]">{t('walletAddressHelp')}</p>
+                  <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold">
+                    <input type="checkbox" checked={saveAsDefault} disabled={walletBusy || busy} onChange={(event) => setSaveAsDefault(event.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-600" />
+                    <span>{t(savedAddress ? 'saveAsNewDefaultAddress' : 'saveAsDefaultAddress')}</span>
+                  </label>
+                  <button type="button" onClick={saveDefaultAddress} disabled={walletBusy || busy || !isBep20Address(address)} className="al-control min-h-9 rounded-lg px-3 text-[10px] disabled:cursor-not-allowed disabled:opacity-50">{walletBusy ? t('savingDefaultAddress') : t('saveDefaultAddress')}</button>
+                </div>
+              )}
+              {savedAddress && addressMode === 'saved' && <p className="text-[10px] leading-5 text-[var(--al-muted)]">{t('usingSavedAddress')}</p>}
+            </div>
+          )}
+
           <label className="block space-y-1.5 text-xs font-bold"><span>{t('amount')}</span><div className="relative">
             <input required type="number" inputMode="decimal" min={MIN_WITHDRAW} max={balance} step="0.01" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} className="al-field min-h-12 pr-16 text-lg font-extrabold tabular-nums" />
             <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[var(--al-muted)]">USDT</span>
@@ -144,15 +279,13 @@ export default function Withdraw() {
           <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-medium text-[var(--al-muted)]"><span>{t('minimumWithdraw')}: {'$' + MIN_WITHDRAW.toFixed(2)} USDT</span><button type="button" onClick={() => setAmount(balance >= MIN_WITHDRAW ? balance.toFixed(2) : '')} disabled={balance < MIN_WITHDRAW} className="font-bold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 dark:text-blue-400">{t('useAvailableBalance')}</button></div>
           </label>
 
-          {method === 'usdt_bep20' ? (
-            <label className="block space-y-1.5 text-xs font-bold"><span>{t('withdrawalWalletAddress')}</span><input required value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t('address')} className="al-field min-h-12 font-mono text-xs" /><span className="block text-[10px] font-normal leading-5 text-[var(--al-muted)]">{t('withdrawalAddressHelp')}</span></label>
-          ) : (
+          {method !== 'usdt_bep20' && (
             <div className="space-y-3">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">{t('estimatedPayout')}</p><p className="mt-2 text-2xl font-extrabold text-emerald-800 dark:text-emerald-200">{'৳' + estimatedBdt.toFixed(2)}</p><p className="mt-1 text-[10px] text-emerald-700 dark:text-emerald-300">{t('exchangeRate')}: {'1 USDT = ৳' + config.usdtBdtRate.toFixed(2)}</p></div>
               <label className="block space-y-1.5 text-xs font-bold"><span>{method === 'bkash' ? t('receiverBkashNumber') : t('receiverNagadNumber')}</span><input required value={receiverPhone} onChange={(event) => setReceiverPhone(event.target.value)} placeholder={method === 'bkash' ? t('receiverBkashNumberPlaceholder') : t('receiverNagadNumberPlaceholder')} className="al-field min-h-12 font-mono text-sm" /></label>
             </div>
           )}
-          <button type="submit" disabled={busy || !amount || Number(amount) < MIN_WITHDRAW || Number(amount) > balance || (method === 'usdt_bep20' ? !address.trim() : !receiverPhone.trim())} className="al-control al-control-primary min-h-12 w-full rounded-xl text-sm disabled:cursor-not-allowed disabled:opacity-50">{busy ? t('submittingRequest') : t('submitWithdrawRequest')} →</button>
+          <button type="submit" disabled={busy || walletBusy || !amount || Number(amount) < MIN_WITHDRAW || Number(amount) > balance || (method === 'usdt_bep20' ? !isBep20Address(destinationAddress) : !receiverPhone.trim())} className="al-control al-control-primary min-h-12 w-full rounded-xl text-sm disabled:cursor-not-allowed disabled:opacity-50">{busy ? t('submittingRequest') : t('submitWithdrawRequest')} →</button>
         </form>
 
         <aside className="space-y-4">
@@ -182,6 +315,14 @@ export default function Withdraw() {
     </div>
   );
 }
+function isBep20Address(value: string): boolean {
+  return /^0x[0-9a-f]{40}$/i.test(value.trim());
+}
+
+function maskWalletAddress(value: string): string {
+  return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
+}
+
 function WithdrawStatus({ status, t }: { status: string; t: (key: string) => string }) {
   const style = status === 'complete' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : status === 'rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300';
   return <span className={'rounded-full px-2.5 py-1 text-[10px] font-extrabold ' + style}>{t(status === 'complete' ? 'complete' : status === 'rejected' ? 'rejected' : 'pending')}</span>;
