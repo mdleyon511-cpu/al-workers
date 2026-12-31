@@ -111,6 +111,7 @@ Apply these migrations in order to an existing database (do not rerun a full set
 3. `supabase/migrations/20261231104126_wallet_security_lockdown.sql`
 4. `supabase/migrations/20261231104202_wallet_financial_rpc_repair.sql`
 5. `supabase/migrations/20261231104930_wallet_audit_log_details_and_immutability.sql`
+6. `supabase/migrations/20261231105135_wallet_deposit_review_note_required.sql`
 
 The rollout adds request idempotency, a balanced two-line immutable USDT ledger, row-locked deposit/withdrawal/refund processing, authenticated-only financial RPCs, private financial reads, removal of direct client financial write/TRUNCATE privileges, detailed financial admin audit metadata, and append-only audit records. The wallet minimum withdrawal (2 USDT), 0.02 USDT task floor, 10% task fee, welcome/referral bonuses, exchange rate and current payment-method enablement are preserved.
 
