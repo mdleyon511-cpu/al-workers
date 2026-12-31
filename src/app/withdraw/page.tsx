@@ -159,17 +159,13 @@ export default function Withdraw() {
       const idempotencyKey = requestKeyRef.current?.signature === requestSignature ? requestKeyRef.current.key : crypto.randomUUID();
       requestKeyRef.current = { signature: requestSignature, key: idempotencyKey };
       if (method === 'usdt_bep20') {
-        if (shouldSaveDefault) {
-          const { error: saveError } = await supabase.from('saved_withdrawal_wallets').upsert(
-            { user_id: user.id, wallet_address: destinationAddress }, { onConflict: 'user_id' }
-          );
-          if (saveError) throw saveError;
-          setSavedAddress(destinationAddress);
-          setAddressMode('saved');
-          setAddress(destinationAddress);
-          setSaveAsDefault(false);
-        }
-        const { error } = await supabase.rpc('request_withdrawal', { p_amount: value, p_address: destinationAddress, p_idempotency_key: idempotencyKey });
+        // Submit the withdrawal first. A failed/declined request must never
+        // silently replace the worker's saved default destination.
+        const { error } = await supabase.rpc('request_withdrawal', {
+          p_amount: value,
+          p_address: destinationAddress,
+          p_idempotency_key: idempotencyKey
+        });
         if (error) throw error;
       } else {
         const { error } = await supabase.rpc('request_mobile_withdrawal', {
@@ -179,8 +175,28 @@ export default function Withdraw() {
       }
 
       requestKeyRef.current = null;
+
+      let defaultSaveFailed = false;
+      if (shouldSaveDefault) {
+        const { error: saveError } = await supabase.from('saved_withdrawal_wallets').upsert(
+          { user_id: user.id, wallet_address: destinationAddress },
+          { onConflict: 'user_id' }
+        );
+        if (saveError) {
+          console.error('[withdraw] request succeeded but default wallet save failed:', saveError);
+          defaultSaveFailed = true;
+        } else {
+          setSavedAddress(destinationAddress);
+          setAddressMode('saved');
+          setSaveAsDefault(false);
+        }
+      }
+
       notifyBalanceChanged();
-      setSuccess(true); setMessage(t('requestSubmitted'));
+      setSuccess(true);
+      setMessage(defaultSaveFailed
+        ? t('requestSubmitted') + ' ' + t('walletSaveError')
+        : t('requestSubmitted'));
       setAmount(''); setAddress(''); setReceiverPhone(''); setMethod('usdt_bep20'); setFilter('all');
       setRefreshKey((key) => key + 1);
       await load(false);
