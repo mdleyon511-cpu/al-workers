@@ -311,7 +311,7 @@ export default function Withdraw() {
                         disabled={walletBusy || busy}
                         aria-label={t('pasteAddress')}
                         title={t('pasteAddress')}
-                        className="al-control absolute right-2 top-1/2 min-h-8 -translate-y-1/2 rounded-lg px-3 text-[10px] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="al-paste-button absolute right-2 inset-y-0 my-auto disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {t('pasteAddress')}
                       </button>

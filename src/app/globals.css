@@ -1556,3 +1556,42 @@ html.dark .al-main-content .al-card { box-shadow:0 8px 24px rgba(0,0,0,.13),inse
  .al-home-role-step{padding:13px}
  .al-home-role-step-title h3{font-size:12px}
 }
+
+
+/* Withdrawal wallet paste control — fixed position with no hover/press movement. */
+.al-main-content .al-paste-button {
+  display: inline-flex;
+  width: auto;
+  min-width: 76px;
+  height: 40px;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 15px;
+  border: 1px solid rgba(103, 232, 249, 0.72);
+  border-radius: 10px;
+  background: linear-gradient(112deg, #2563eb 0%, #0891b2 58%, #4f46e5 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 5px 15px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+.al-main-content .al-paste-button:hover {
+  transform: none !important;
+  border-color: rgba(165, 243, 252, 0.95);
+  background: linear-gradient(112deg, #1d4ed8 0%, #0e7490 58%, #4338ca 100%);
+  color: #ffffff;
+  box-shadow: 0 7px 19px rgba(34, 211, 238, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.al-main-content .al-paste-button:active:not(:disabled) {
+  transform: none !important;
+  filter: brightness(0.94);
+}
+.al-main-content .al-paste-button:focus-visible {
+  outline: 3px solid rgba(34, 211, 238, 0.82);
+  outline-offset: 3px;
+}
