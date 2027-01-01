@@ -33,6 +33,7 @@ export default function MyTask() {
   const [postedSubs, setPostedSubs] = useState<any[]>([]);
   const [postedTasks, setPostedTasks] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<SubmissionFilter>('all');
+  const [expandedSubmissionId, setExpandedSubmissionId] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -282,18 +283,32 @@ export default function MyTask() {
                 )}
               </div>
             ) : (
-              <div className="grid items-start gap-4 xl:grid-cols-2">
+              <div className="space-y-2">
                 {visibleSubs.map((sub) => (
                   <article key={sub.id} className="al-card min-w-0 overflow-hidden">
-                    <div className="p-4 sm:p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h2 className="break-words text-sm font-extrabold leading-5">{sub.tasks?.title ? <AutoTranslate text={sub.tasks.title} /> : t('taskSubmission')}</h2>
-                          <p className="mt-1.5 text-[11px] text-[var(--al-muted)]">{t('postedBy')} @{sub.tasks?.profiles?.username || t('advertiser')}</p>
-                        </div>
+                    <div className="overflow-hidden">
+                      <button type="button" aria-expanded={expandedSubmissionId === sub.id}
+                        onClick={() => setExpandedSubmissionId((current) => current === sub.id ? '' : sub.id)}
+                        className="flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left transition hover:bg-[var(--al-surface-soft)] sm:px-4">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                          <Icon path="M4 6h16M4 12h10M4 18h7" className="h-[18px] w-[18px]" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-extrabold leading-5">{sub.tasks?.title ? <AutoTranslate text={sub.tasks.title} /> : t('taskSubmission')}</span>
+                          <span className="mt-1 block truncate text-[10px] text-[var(--al-muted)]">{t('postedBy')} @{sub.tasks?.profiles?.username || t('advertiser')}</span>
+                        </span>
+                        <span className="hidden min-w-[78px] text-right sm:block">
+                          <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</span>
+                          <span className="mt-1 block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(sub.tasks?.price || 0).toFixed(2)}</span>
+                        </span>
+                        <span className="hidden min-w-[105px] text-right sm:block">
+                          <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('submittedOn')}</span>
+                          <span className="mt-1 block text-[11px] font-semibold">{new Date(sub.created_at).toLocaleDateString()}</span>
+                        </span>
                         <StatusBadge status={sub.status} t={t} />
-                      </div>
-
+                        <span className="text-[var(--al-muted)]" aria-hidden="true">{expandedSubmissionId === sub.id ? '−' : '→'}</span>
+                      </button>
+                      <div className={expandedSubmissionId === sub.id ? 'border-t border-[var(--al-border)] p-4 sm:p-5' : 'hidden'}>
                       {sub.tasks?.details && (
                         <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-[var(--al-muted)]">
                           <AutoTranslate text={sub.tasks.details} />
@@ -388,6 +403,7 @@ export default function MyTask() {
                             ✓ {t('submissionApprovedInfo')}
                           </p>
                         )}
+                      </div>
                       </div>
                     </div>
                   </article>

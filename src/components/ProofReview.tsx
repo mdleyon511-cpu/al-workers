@@ -32,6 +32,8 @@ export default function ProofReview({
   const [busyId, setBusyId] = useState('');
   const [taskBusyId, setTaskBusyId] = useState('');
   const [statusFilter, setStatusFilter] = useState<ReviewStatus>('all');
+  const [expandedTaskId, setExpandedTaskId] = useState('');
+  const [expandedSubmissionId, setExpandedSubmissionId] = useState('');
   const [search, setSearch] = useState('');
   const [workerStats, setWorkerStats] = useState<Record<string, WorkerStats>>({});
   const [rejectingId, setRejectingId] = useState('');
@@ -241,7 +243,7 @@ export default function ProofReview({
             </span>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-2">
             {tasks.map((task) => {
               const unusedSlots = Math.max(0, Number(task.workers) - Number(task.filled));
               const pendingCount = subs.filter((sub) => sub.task_id === task.id && sub.status === 'on_review').length;
@@ -249,12 +251,29 @@ export default function ProofReview({
               const isBusy = taskBusyId === task.id;
 
               return (
-                <article key={task.id} className="al-card min-w-0 p-4 sm:p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="break-words text-sm font-extrabold"><AutoTranslate text={task.title} /></h3>
-                      <p className="mt-1 text-[11px] text-[var(--al-muted)]">{new Date(task.created_at).toLocaleDateString()}</p>
-                    </div>
+                <article key={task.id} className="al-card min-w-0 overflow-hidden">
+                  <button type="button" aria-expanded={expandedTaskId === task.id}
+                    onClick={() => setExpandedTaskId((current) => current === task.id ? '' : task.id)}
+                    className="flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left transition hover:bg-[var(--al-surface-soft)] sm:px-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                      <span className="text-xs font-extrabold">T</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-extrabold"><AutoTranslate text={task.title} /></span>
+                      <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{new Date(task.created_at).toLocaleDateString()}</span>
+                    </span>
+                    <span className="hidden min-w-[74px] text-right sm:block">
+                      <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</span>
+                      <span className="mt-1 block whitespace-nowrap text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(task.price).toFixed(2)} <span className="text-[9px]">USDT</span></span>
+                    </span>
+                    <span className="min-w-[68px] text-right">
+                      <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('remainingSlots')}</span>
+                      <span className="mt-1 block text-sm font-extrabold tabular-nums">{unusedSlots}/{task.workers}</span>
+                    </span>
+                    <span className="min-w-[58px] text-right">
+                      <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('pendingReviewCount')}</span>
+                      <span className="mt-1 block text-sm font-extrabold tabular-nums text-amber-700 dark:text-amber-300">{pendingCount}</span>
+                    </span>
                     <span className={'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ' + (task.status === 'active'
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
                       : task.status === 'paused'
@@ -262,8 +281,9 @@ export default function ProofReview({
                         : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300')}>
                       {t(task.status) || task.status}
                     </span>
-                  </div>
-
+                    <span className="text-[var(--al-muted)]" aria-hidden="true">{expandedTaskId === task.id ? '−' : '→'}</span>
+                  </button>
+                  <div className={expandedTaskId === task.id ? 'border-t border-[var(--al-border)] p-4 sm:p-5' : 'hidden'}>
                   {task.details && (
                     <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-[var(--al-muted)]">
                       <AutoTranslate text={task.details} />
@@ -358,6 +378,7 @@ export default function ProofReview({
                   {task.status === 'cancelled' && pendingCount > 0 && (
                     <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t('cancelledPendingReview')}</p>
                   )}
+                  </div>
                 </article>
               );
             })}
@@ -407,7 +428,7 @@ export default function ProofReview({
             <p className="mt-1 text-xs text-[var(--al-muted)]">{t('reviewQueueEmptyHelp')}</p>
           </div>
         ) : (
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="space-y-2">
             {filteredSubs.map((sub) => {
               const stats = workerStats[sub.worker];
               const isBusy = busyId === sub.id;
@@ -415,15 +436,28 @@ export default function ProofReview({
 
               return (
                 <article key={sub.id} className="al-card min-w-0 overflow-hidden">
-                  <div className="p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="break-words text-sm font-extrabold">{sub.tasks?.title ? <AutoTranslate text={sub.tasks.title} /> : t('taskSubmission')}</h3>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--al-muted)]">
+                  <div className="overflow-hidden">
+                    <button type="button" aria-expanded={expandedSubmissionId === sub.id}
+                      onClick={() => setExpandedSubmissionId((current) => current === sub.id ? '' : sub.id)}
+                      className="flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left transition hover:bg-[var(--al-surface-soft)] sm:px-4">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700 dark:bg-cyan-950/50 dark:text-cyan-300">
+                        <span className="text-xs font-extrabold">@</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-extrabold">{sub.tasks?.title ? <AutoTranslate text={sub.tasks.title} /> : t('taskSubmission')}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-[var(--al-muted)]">
                           <span>@{sub.profiles?.username || 'worker'}</span>
                           <WorkerQualityBadge verified={!!stats?.verified_pro} />
-                        </div>
-                      </div>
+                        </span>
+                      </span>
+                      <span className="hidden min-w-[78px] text-right sm:block">
+                        <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</span>
+                        <span className="mt-1 block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(sub.tasks?.price || 0).toFixed(2)}</span>
+                      </span>
+                      <span className="hidden min-w-[108px] text-right sm:block">
+                        <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('submittedOn')}</span>
+                        <span className="mt-1 block text-[11px] font-semibold">{new Date(sub.created_at).toLocaleDateString()}</span>
+                      </span>
                       <span className={'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ' + (pending
                         ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
                         : sub.status === 'approved'
@@ -431,8 +465,9 @@ export default function ProofReview({
                           : 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300')}>
                         {t(sub.status === 'on_review' ? 'onReview' : sub.status) || sub.status}
                       </span>
-                    </div>
-
+                      <span className="text-[var(--al-muted)]" aria-hidden="true">{expandedSubmissionId === sub.id ? '−' : '→'}</span>
+                    </button>
+                    <div className={expandedSubmissionId === sub.id ? 'border-t border-[var(--al-border)] p-4 sm:p-5' : 'hidden'}>
                     <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[var(--al-surface-soft)] p-3">
                       <div>
                         <p className="text-[9px] font-bold text-[var(--al-muted)]">{t('taskReward')}</p>
@@ -595,6 +630,7 @@ export default function ProofReview({
                         )}
                       </div>
                     )}
+                    </div>
                   </div>
                 </article>
               );
