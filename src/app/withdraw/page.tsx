@@ -322,7 +322,7 @@ export default function Withdraw() {
                     <input type="checkbox" checked={saveAsDefault} disabled={walletBusy || busy} onChange={(event) => setSaveAsDefault(event.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-600" />
                     <span>{t(savedAddress ? 'saveAsNewDefaultAddress' : 'saveAsDefaultAddress')}</span>
                   </label>
-                  <button type="button" onClick={saveDefaultAddress} disabled={walletBusy || busy || !isBep20Address(address)} className="al-control min-h-9 rounded-lg px-3 text-[10px] disabled:cursor-not-allowed disabled:opacity-50">{walletBusy ? t('savingDefaultAddress') : t('saveDefaultAddress')}</button>
+                  <button type="button" onClick={saveDefaultAddress} disabled={walletBusy || busy || !isBep20Address(address)} className="al-save-default-button disabled:cursor-not-allowed">{walletBusy ? t('savingDefaultAddress') : t('saveDefaultAddress')}</button>
                 </div>
               )}
               {savedAddress && addressMode === 'saved' && <p className="text-[10px] leading-5 text-[var(--al-muted)]">{t('usingSavedAddress')}</p>}
