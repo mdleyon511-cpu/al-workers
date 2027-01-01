@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Shell from '@/components/Shell';
 import { LanguageProvider } from '@/lib/i18n';
 
-const siteUrl = 'https://al-workers.vercel.app/';
+const siteUrl = 'https://al-workers.online/';
 const siteTitle = 'AL Workers — Your Digital Task Workspace';
 const siteDescription = 'AL Workers is an online microtask marketplace. Advertisers publish tasks with clear instructions, and workers complete them, submit proof and track approved rewards in their account.';
 
