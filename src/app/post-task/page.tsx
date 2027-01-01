@@ -140,7 +140,7 @@ export default function PostTask() {
           price: Number(price),
           workers: Number(workers),
           proofScreenshot: shot,
-          proofText,
+          proofText: textProof,
           proofScreenshotInstruction: shot ? shotInstruction.trim() : '',
           proofTextInstruction: textProof ? textInstruction.trim() : '',
           category: category || 'other'
