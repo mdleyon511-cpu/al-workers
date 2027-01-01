@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 
-const baseUrl = 'https://al-workers.vercel.app';
+const baseUrl = 'https://al-workers.online';
 const publicContentUpdated = new Date('2026-12-31T12:30:00.000Z');
 
 export default function sitemap(): MetadataRoute.Sitemap {
