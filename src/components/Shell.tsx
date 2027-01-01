@@ -19,6 +19,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/auth/');
 
   useEffect(() => {
+    // Public pages do not need account-status lookups. Skipping this request
+    // avoids competing with the homepage's initial session restoration.
+    if (isPublicRoute) return;
+
     const supabase = createClient();
     let active = true;
 
