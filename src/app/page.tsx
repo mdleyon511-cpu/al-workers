@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
@@ -89,20 +89,54 @@ export default function Home() {
   const copy=PUBLIC_CONTENT[lang];
   const roleCopy=LANDING_ROLES[lang];
   const router=useRouter();
+  const [sessionChecked,setSessionChecked]=useState(false);
 
-  // Preserve the existing signed-in redirect without hiding public HTML behind a loading skeleton.
+  // Keep the marketing page hidden until the existing auth session has been checked.
+  // The proxy handles cookie-backed sessions before rendering; this is a safe
+  // client fallback for sessions that need to be refreshed in the browser.
   useEffect(()=>{
     let active=true;
     void (async()=>{
       try {
-        const {data,error}=await createClient().auth.getUser();
-        if(!error&&active&&data.user) router.replace('/dashboard');
+        const supabase=createClient();
+        const {data:{session},error:sessionError}=await supabase.auth.getSession();
+        if(!active) return;
+        if(!sessionError&&session?.user) {
+          router.replace('/dashboard');
+          router.refresh();
+          return;
+        }
+
+        const {data,error}=await supabase.auth.getUser();
+        if(!active) return;
+        if(!error&&data.user) {
+          router.replace('/dashboard');
+          router.refresh();
+          return;
+        }
+
+        setSessionChecked(true);
       } catch(error) {
         console.error('[home] session check failed:',error);
+        if(active) setSessionChecked(true);
       }
     })();
     return ()=>{active=false;};
   },[router]);
+
+  if(!sessionChecked) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--al-bg)]" aria-busy="true" aria-label="Loading AL Workers">
+        <div className="flex flex-col items-center gap-4 px-6 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/30 bg-cyan-500/10 text-lg font-black tracking-tight text-cyan-500 shadow-lg shadow-cyan-500/10">AL</div>
+          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-cyan-500" />
+          </div>
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Loading your workspace…</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="al-public-page al-home-page">
