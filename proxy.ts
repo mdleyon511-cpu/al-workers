@@ -56,7 +56,9 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  if (user && (path === '/login' || path === '/signup')) {
+  // Redirect authenticated visitors from the public homepage before it renders.
+  // This prevents the landing page from flashing while the client checks the session.
+  if (user && (path === '/' || path === '/login' || path === '/signup')) {
     const redirect = NextResponse.redirect(new URL('/dashboard', request.url));
     redirect.headers.set('X-Robots-Tag', NO_INDEX_HEADER);
     return redirect;
