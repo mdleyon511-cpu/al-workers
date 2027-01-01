@@ -40,16 +40,6 @@ const categories = [
   { value: 'other', key: 'categoryOther' }
 ];
 
-function categoryKey(category?: string) {
-  return categories.find((item) => item.value === category)?.key || 'categoryOther';
-}
-
-function parseLinks(task: Task): { instruction?: string; url: string }[] {
-  if (Array.isArray(task.links) && task.links.length > 0) return task.links;
-  if (task.link) return [{ instruction: '', url: task.link }];
-  return [];
-}
-
 function Icon({ path, className = 'h-4 w-4' }: { path: string; className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
@@ -184,12 +174,6 @@ export default function FindTask() {
       requestVersion.current += 1;
     };
   }, [load, refreshKey]);
-
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
 
   const visibleTasks = useMemo(() => {
     return savedOnly ? tasks.filter((task) => savedIds.includes(task.id)) : tasks;
