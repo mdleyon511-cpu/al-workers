@@ -135,6 +135,35 @@ export default function Withdraw() {
     }
   }
 
+  async function pasteWalletAddress() {
+    setMessage('');
+    try {
+      if (!navigator.clipboard?.readText) throw new Error('Clipboard API unavailable');
+      const clipboardText = (await navigator.clipboard.readText()).trim();
+      if (!clipboardText) {
+        setSuccess(false);
+        setMessage(t('clipboardEmpty'));
+        return;
+      }
+
+      setAddress(clipboardText);
+      setAddressMode('another');
+      setSaveAsDefault(false);
+      if (!isBep20Address(clipboardText)) {
+        setSuccess(false);
+        setMessage(t('invalidBep20Address'));
+        return;
+      }
+
+      setSuccess(true);
+      setMessage(t('addressPasted'));
+    } catch (error) {
+      console.error('[withdraw] paste wallet address failed:', error);
+      setSuccess(false);
+      setMessage(t('addressPasteError'));
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage('');
@@ -274,7 +303,19 @@ export default function Withdraw() {
                 <div className="space-y-2">
                   <label className="block space-y-1.5 text-xs font-bold">
                     <span>{t('withdrawalWalletAddress')}</span>
-                    <input required value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t('address')} className="al-field min-h-12 font-mono text-xs" />
+                    <div className="relative">
+                      <input required value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t('address')} className="al-field min-h-12 pr-20 font-mono text-xs" />
+                      <button
+                        type="button"
+                        onClick={pasteWalletAddress}
+                        disabled={walletBusy || busy}
+                        aria-label={t('pasteAddress')}
+                        title={t('pasteAddress')}
+                        className="al-control absolute right-2 top-1/2 min-h-8 -translate-y-1/2 rounded-lg px-3 text-[10px] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {t('pasteAddress')}
+                      </button>
+                    </div>
                   </label>
                   <p className="text-[10px] leading-5 text-[var(--al-muted)]">{t('walletAddressHelp')}</p>
                   <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold">
