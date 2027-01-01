@@ -114,6 +114,7 @@ const en = {
   alreadySubmitted: 'You already have a pending or approved submission for this task.',
   approvalRate: 'Approval Rate', completedTasksCount: 'Completed Tasks', verifiedPro: 'Verified Pro',
   notifications: 'Notifications', markAllRead: 'Mark all as read', noNotifications: 'You have no notifications yet.',
+  notificationIntro: 'Updates about task submissions, reviews, wallet requests, support replies and announcements.', notificationAll: 'All', notificationUnread: 'Unread', notificationMarkRead: 'Mark as read', notificationLoadMore: 'Load more', notificationViewAll: 'View all notifications', notificationEmptyAll: 'You're all caught up. New activity will appear here.', notificationEmptyUnread: 'You have no unread notifications.', notificationLoadError: 'Notifications could not be loaded. Please try again.',
   sendToAdminNumber: 'Send to this admin number', bdtEquivalent: 'BDT equivalent',
   senderPhone: 'Sender phone number', receiverPhone: 'Receiver bKash/Nagad number',
   trxId: 'Transaction ID (TrxID)', paymentMethodUnavailable: 'This payment method is not currently available.', requestSubmitted: 'Request submitted. Admin will review it.',

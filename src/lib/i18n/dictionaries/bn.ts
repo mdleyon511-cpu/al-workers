@@ -114,6 +114,7 @@ const bn: Dictionary = {
   alreadySubmitted: 'এই টাস্কে আপনার একটি অপেক্ষমাণ বা অ্যাপ্রুভড সাবমিশন আছে।',
   approvalRate: 'অ্যাপ্রুভাল রেট', completedTasksCount: 'সম্পন্ন টাস্ক', verifiedPro: 'ভেরিফায়েড প্রো',
   notifications: 'নোটিফিকেশন', markAllRead: 'সব পড়া হয়েছে চিহ্নিত করুন', noNotifications: 'এখনো কোনো নোটিফিকেশন নেই।',
+  notificationIntro: 'টাস্ক সাবমিশন, রিভিউ, ওয়ালেট রিকোয়েস্ট, সাপোর্ট রিপ্লাই ও ঘোষণা সম্পর্কে আপডেট এখানে দেখুন।', notificationAll: 'সব', notificationUnread: 'অপঠিত', notificationMarkRead: 'পড়া হয়েছে চিহ্নিত করুন', notificationLoadMore: 'আরও দেখুন', notificationViewAll: 'সব নোটিফিকেশন দেখুন', notificationEmptyAll: 'সব আপডেট দেখা হয়েছে। নতুন activity এলে এখানে দেখাবে।', notificationEmptyUnread: 'কোনো অপঠিত নোটিফিকেশন নেই।', notificationLoadError: 'নোটিফিকেশন লোড করা যায়নি। আবার চেষ্টা করুন।',
   sendToAdminNumber: 'এই অ্যাডমিন নম্বরে টাকা পাঠান', bdtEquivalent: 'BDT পরিমাণ',
   senderPhone: 'যে নম্বর থেকে পাঠিয়েছেন', receiverPhone: 'যে বিকাশ/নগদ নম্বরে টাকা নেবেন',
   trxId: 'ট্রানজেকশন ID (TrxID)', paymentMethodUnavailable: 'এই পেমেন্ট পদ্ধতিটি বর্তমানে চালু নেই।', requestSubmitted: 'রিকোয়েস্ট জমা হয়েছে। অ্যাডমিন যাচাই করবেন।',
