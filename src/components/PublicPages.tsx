@@ -99,7 +99,7 @@ export function PublicFooter() {
           <Link href="/contact">{copy.nav.contact}</Link>
         </nav>
       </div>
-      <SocialLinks className="mt-5 border-t border-[var(--al-border)] pt-4" />
+      <SocialLinks className="mt-5" />
       <div className="al-public-footer-bottom"><span>© {new Date().getFullYear()} AL Workers</span><span>{copy.footer.copyright}</span><span>USDT · BNB Smart Chain</span></div>
     </footer>
   );

@@ -1372,7 +1372,7 @@ html.dark .al-main-content .al-card { box-shadow:0 8px 24px rgba(0,0,0,.13),inse
 .al-contact-grid{display:grid;grid-template-columns:1.4fr .8fr;gap:16px;margin-bottom:52px}
 .al-contact-card .al-public-hero-actions{margin-top:20px}
 .al-contact-note{border-color:rgba(34,211,238,.22);background:linear-gradient(140deg,rgba(8,145,178,.08),var(--al-surface))}
-.al-public-footer{width:100%;max-width:1280px;margin:50px auto 0;padding:26px 26px 12px;border-top:1px solid var(--al-border)}
+.al-public-footer{width:100%;max-width:1280px;margin:50px auto 0;padding:26px 26px 12px}
 .al-public-footer-main{display:grid;grid-template-columns:1fr minmax(200px,1.2fr) 1.4fr;align-items:center;gap:18px}
 .al-public-footer-main>p{color:var(--al-muted);font-size:11px;line-height:1.7}
 .al-public-footer nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px 15px}
