@@ -68,6 +68,7 @@ export default function AdvertiserDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<CampaignStatus>('all');
+  const [expandedCampaignId, setExpandedCampaignId] = useState('');
   const [search, setSearch] = useState('');
   const { t } = useLang();
   const tRef = useRef(t);
@@ -268,35 +269,51 @@ export default function AdvertiserDashboard() {
               : <button type="button" onClick={() => { setFilter('all'); setSearch(''); }} className="al-control mt-4">{t('clearFilters')}</button>}
           </div>
         ) : (
-          <div className="grid gap-3 xl:grid-cols-2">
+          <div className="space-y-2">
             {visibleTasks.map((task) => {
               const taskSubs = subs.filter((item) => item.task_id === task.id);
               const usedSlots = Math.min(Number(task.workers || 0), Number(task.filled || 0));
               const percent = Number(task.workers) > 0 ? Math.round((usedSlots / Number(task.workers)) * 100) : 0;
               const taskStatus = task.status === 'active' ? t('campaignStatusActive') : task.status === 'paused' ? t('campaignStatusPaused') : task.status === 'cancelled' ? t('campaignStatusCancelled') : t('campaignStatusClosed');
               return (
-                <article key={task.id} className="al-card min-w-0 p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {new Date(task.created_at).toLocaleDateString()}</p>
-                      <h3 className="mt-1 break-words text-base font-extrabold">{task.title}</h3>
+                <article key={task.id} className="al-card min-w-0 overflow-hidden">
+                  <button type="button" aria-expanded={expandedCampaignId === task.id}
+                    onClick={() => setExpandedCampaignId((current) => current === task.id ? '' : task.id)}
+                    className="flex w-full min-w-0 items-center gap-2.5 px-3 py-3 text-left transition hover:bg-[var(--al-surface-soft)] sm:gap-3 sm:px-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                      <span className="text-xs font-extrabold">T</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-extrabold leading-5">{task.title}</span>
+                      <span className="mt-1 block truncate text-[10px] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {new Date(task.created_at).toLocaleDateString()}</span>
+                    </span>
+                    <span className="hidden min-w-[74px] text-right sm:block">
+                      <span className="block text-[9px] font-bold text-[var(--al-muted)]">{t('campaignWorkerProgress')}</span>
+                      <span className="mt-1 block text-xs font-extrabold tabular-nums">{usedSlots}/{task.workers}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="hidden text-[9px] font-bold text-[var(--al-muted)] sm:block">{t('campaignRewardPerWorker')}</span>
+                      <span className="mt-1 block whitespace-nowrap text-xs font-extrabold text-emerald-700 dark:text-emerald-300 sm:text-sm">{'$' + Number(task.price).toFixed(2)}</span>
+                    </span>
+                    <span className={'shrink-0 rounded-full px-2 py-1 text-[9px] font-bold sm:px-2.5 sm:text-[10px] ' + statusClass(task.status)}>{taskStatus}</span>
+                    <span className="shrink-0 text-xs text-[var(--al-muted)]" aria-hidden="true">{expandedCampaignId === task.id ? '−' : '→'}</span>
+                  </button>
+                  <div className={expandedCampaignId === task.id ? 'border-t border-[var(--al-border)] p-4 sm:p-5' : 'hidden'}>
+                    <div className="flex items-center justify-between gap-3 text-xs font-semibold">
+                      <span>{t('campaignWorkerProgress')}</span><span>{usedSlots}/{task.workers} · {percent}%</span>
                     </div>
-                    <span className={'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ' + statusClass(task.status)}>{taskStatus}</span>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between text-xs font-semibold">
-                    <span>{t('campaignWorkerProgress')}</span><span>{usedSlots}/{task.workers} · {percent}%</span>
-                  </div>
-                  <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500" style={{ width: percent + '%' }} />
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-[var(--al-surface-soft)] p-3"><p className="text-[9px] font-bold text-[var(--al-muted)]">{t('campaignRewardPerWorker')}</p><p className="mt-1 text-sm font-extrabold">{'$' + Number(task.price).toFixed(2)}</p></div>
-                    <div className="rounded-xl bg-[var(--al-surface-soft)] p-3"><p className="text-[9px] font-bold text-[var(--al-muted)]">{t('campaignRewardAllocation')}</p><p className="mt-1 text-sm font-extrabold">{'$' + (Number(task.price) * Number(task.workers)).toFixed(2)}</p></div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--al-border)] pt-3 text-[11px] text-[var(--al-muted)]">
-                    <span>{t('campaignApproved')}: <strong className="text-emerald-700 dark:text-emerald-300">{taskSubs.filter((item) => item.status === 'approved').length}</strong></span>
-                    <span>{t('campaignPendingReviews')}: <strong className="text-amber-700 dark:text-amber-300">{taskSubs.filter((item) => item.status === 'on_review').length}</strong></span>
-                    <span>{t('campaignRejected')}: <strong>{taskSubs.filter((item) => item.status === 'rejected').length}</strong></span>
+                    <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-500" style={{ width: percent + '%' }} />
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <div className="rounded-xl bg-[var(--al-surface-soft)] p-3"><p className="text-[9px] font-bold text-[var(--al-muted)]">{t('campaignRewardPerWorker')}</p><p className="mt-1 text-sm font-extrabold">{'$' + Number(task.price).toFixed(2)}</p><p className="text-[9px] text-[var(--al-muted)]">USDT</p></div>
+                      <div className="rounded-xl bg-[var(--al-surface-soft)] p-3"><p className="text-[9px] font-bold text-[var(--al-muted)]">{t('campaignRewardAllocation')}</p><p className="mt-1 text-sm font-extrabold">{'$' + (Number(task.price) * Number(task.workers)).toFixed(2)}</p><p className="text-[9px] text-[var(--al-muted)]">USDT</p></div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--al-border)] pt-3 text-[11px] text-[var(--al-muted)]">
+                      <span>{t('campaignApproved')}: <strong className="text-emerald-700 dark:text-emerald-300">{taskSubs.filter((item) => item.status === 'approved').length}</strong></span>
+                      <span>{t('campaignPendingReviews')}: <strong className="text-amber-700 dark:text-amber-300">{taskSubs.filter((item) => item.status === 'on_review').length}</strong></span>
+                      <span>{t('campaignRejected')}: <strong>{taskSubs.filter((item) => item.status === 'rejected').length}</strong></span>
+                    </div>
                   </div>
                 </article>
               );

@@ -562,15 +562,16 @@ export default function Dashboard() {
               {recommended.map((task) => {
                 const remaining = Math.max(Number(task.workers || 0) - Number(task.filled || 0), 0);
                 return (
-                  <Link key={task.id} href="/find-task" className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <Link key={task.id} href={`/find-task/${task.id}`} className="group flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">↗</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold"><AutoTranslate text={task.title} /></span>
-                      <span className="mt-1 block text-[11px] text-[var(--al-muted)]">{t(categoryKey(task.category))} · {t('by')} @{task.profiles?.username || t('advertiser')}</span>
+                      <span className="mt-1 hidden truncate text-[11px] text-[var(--al-muted)] sm:block">{t(categoryKey(task.category))} · {t('by')} @{task.profiles?.username || t('advertiser')}</span>
                     </span>
                     <span className="text-right">
                       <span className="block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(task.price).toFixed(2)}</span>
                       <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{remaining} {t('slotsLeft')}</span>
+                      <span className="mt-1 hidden text-[10px] font-semibold text-[var(--al-muted)] group-hover:text-blue-600 sm:block">Open task →</span>
                     </span>
                   </Link>
                 );
