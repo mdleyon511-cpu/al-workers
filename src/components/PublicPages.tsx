@@ -6,6 +6,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { PUBLIC_CONTENT, type PublicStep } from '@/lib/public-content';
 import { useLang } from '@/lib/i18n';
 import SocialLinks from '@/components/SocialLinks';
+import TelegramCommunity from '@/components/TelegramCommunity';
 
 function PageHero({ eyebrow, title, description, action }: { eyebrow:string; title:string; description:string; action?:React.ReactNode }) {
   return (
@@ -98,6 +99,9 @@ export function PublicFooter() {
           <Link href="/faq">{copy.nav.faq}</Link>
           <Link href="/contact">{copy.nav.contact}</Link>
         </nav>
+      </div>
+      <div className="al-public-footer-community">
+        <TelegramCommunity variant="compact" />
       </div>
       <SocialLinks className="mt-5" />
       <div className="al-public-footer-bottom"><span>© {new Date().getFullYear()} AL Workers</span><span>{copy.footer.copyright}</span><span>USDT · BNB Smart Chain</span></div>

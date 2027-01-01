@@ -8,6 +8,7 @@ import { useLang } from '@/lib/i18n';
 import { PUBLIC_CONTENT, type PublicCopy } from '@/lib/public-content';
 import { LANDING_ROLES } from '@/lib/landing-roles';
 import { PublicNav } from '@/components/PublicPages';
+import TelegramCommunity from '@/components/TelegramCommunity';
 
 function StepCard({title,description,index,role}:{title:string;description:string;index:number;role:'worker'|'advertiser'}) {
   const workerIcons = [
@@ -84,12 +85,19 @@ function DashboardIllustration({copy}:{copy:PublicCopy}) {
   </div>;
 }
 
+type PublicHomepageStats = {
+  totalUsers: number;
+  completedTasks: number;
+  totalPaidUsdt: number;
+};
+
 export default function Home() {
   const {lang}=useLang();
   const copy=PUBLIC_CONTENT[lang];
   const roleCopy=LANDING_ROLES[lang];
   const router=useRouter();
   const [sessionChecked,setSessionChecked]=useState(false);
+  const [publicStats,setPublicStats]=useState<PublicHomepageStats | null>(null);
 
   // Check the browser session without allowing the public homepage to remain
   // on a loading screen forever. The server proxy handles cookie-backed sessions.
@@ -136,6 +144,37 @@ export default function Home() {
     };
   },[router]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    void fetch('/api/public-stats', { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => response.ok ? await response.json() as {
+        enabled?: boolean;
+        totalUsers?: unknown;
+        completedTasks?: unknown;
+        totalPaidUsdt?: unknown;
+      } : null)
+      .then((result) => {
+        if (!active || !result?.enabled) return;
+        const totalUsers = Number(result.totalUsers);
+        const completedTasks = Number(result.completedTasks);
+        const totalPaidUsdt = Number(result.totalPaidUsdt);
+        if (![totalUsers, completedTasks, totalPaidUsdt].every(Number.isFinite)) return;
+        setPublicStats({ totalUsers, completedTasks, totalPaidUsdt });
+      })
+      .catch((error: unknown) => {
+        if (active && !(error instanceof DOMException && error.name === 'AbortError')) {
+          console.warn('[home] public stats are temporarily unavailable.');
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
   if(!sessionChecked) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--al-bg)]" aria-busy="true" aria-label="Loading AL Workers">
@@ -172,6 +211,32 @@ export default function Home() {
         </div>
         <div className="al-home-hero-bottom" aria-hidden="true"><span/><span/><span/></div>
       </section>
+
+      {publicStats && (
+        <section className="al-home-stats" aria-label="AL Workers live platform statistics">
+          <div className="al-home-stats-heading">
+            <span className="al-home-stats-eyebrow">LIVE PLATFORM OVERVIEW</span>
+            <h2>AL Workers in numbers</h2>
+          </div>
+          <div className="al-home-stats-grid">
+            <article className="al-home-stat-card">
+              <span className="al-home-stat-icon" aria-hidden="true">👥</span>
+              <p>Total Users</p>
+              <strong>{publicStats.totalUsers.toLocaleString('en-US')}</strong>
+            </article>
+            <article className="al-home-stat-card">
+              <span className="al-home-stat-icon" aria-hidden="true">✓</span>
+              <p>Completed Tasks</p>
+              <strong>{publicStats.completedTasks.toLocaleString('en-US')}</strong>
+            </article>
+            <article className="al-home-stat-card">
+              <span className="al-home-stat-icon" aria-hidden="true">$</span>
+              <p>Total Paid</p>
+              <strong>{'$' + new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(publicStats.totalPaidUsdt) + ' USDT'}</strong>
+            </article>
+          </div>
+        </section>
+      )}
 
       <section className="al-home-intro" id="roles">
         <SectionHeading eyebrow={copy.worker.eyebrow+' / '+copy.advertiser.eyebrow} title={roleCopy.introTitle} description={roleCopy.introDescription}/>
@@ -245,6 +310,8 @@ export default function Home() {
         <div className="al-home-faq-heading"><div><span className="al-section-kicker">{copy.faq.eyebrow}</span><h2>{copy.faq.title}</h2><p>{copy.faq.description}</p></div><Link href="/faq" className="al-text-link">{copy.faq.viewAll} →</Link></div>
         <div className="al-home-faq-grid">{copy.faq.items.slice(0,6).map(item=><details className="al-home-faq-item" key={item.question}><summary><span>{item.question}</span><i aria-hidden="true">+</i></summary><p>{item.answer}</p></details>)}</div>
       </section>
+
+      <TelegramCommunity variant="full" />
 
       <section className="al-home-final-cta">
         <div><span className="al-section-kicker">AL WORKERS</span><h2>{copy.cta.title}</h2><p>{copy.cta.description}</p></div>

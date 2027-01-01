@@ -98,6 +98,9 @@ export default function Admin() {
   const [roleSummaryError, setRoleSummaryError] = useState('');
   const [taskCategories, setTaskCategories] = useState<string[]>([...DEFAULT_TASK_CATEGORY_IDS]);
   const [platformMessage, setPlatformMessage] = useState('');
+  const [showPublicStats, setShowPublicStats] = useState(false);
+  const [savingPublicStats, setSavingPublicStats] = useState(false);
+  const [publicStatsMessage, setPublicStatsMessage] = useState('');
   const adminRequestKeys = useRef<Map<string, string>>(new Map());
   const { t } = useLang();
 
@@ -116,6 +119,19 @@ export default function Admin() {
     if (!isSuper && perms.length === 0) { setReady(true); return; }
 
     const hasPermission = (permission: string) => isSuper || perms.includes(permission);
+    if (hasPermission('platform_settings')) {
+      const { data: publicStatsSetting, error: publicStatsError } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'show_public_stats')
+        .maybeSingle();
+      if (publicStatsError) {
+        console.error('[admin] public stats setting:', publicStatsError.message);
+        setPublicStatsMessage('Could not load the public stats setting.');
+      } else {
+        setShowPublicStats(publicStatsSetting?.value === 'true');
+      }
+    }
     const getRows = async (query: any, label: string) => {
       const { data, error } = await query;
       if (error) console.error('[admin] ' + label + ':', error.message);
@@ -452,6 +468,34 @@ export default function Admin() {
     const { error } = await supabase.rpc('admin_set_rules', { p_rules: rules });
     if (error) return alert('❌ ' + error.message);
     alert('✅ Rules saved');
+  }
+
+  async function savePublicStatsVisibility(enabled: boolean) {
+    if (savingPublicStats) return;
+    setSavingPublicStats(true);
+    setPublicStatsMessage('');
+
+    try {
+      const { data, error } = await supabase
+        .from('settings')
+        .update({ value: enabled ? 'true' : 'false' })
+        .eq('key', 'show_public_stats')
+        .select('key')
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data) throw new Error('No setting row was updated. Check the platform settings permission.');
+
+      setShowPublicStats(enabled);
+      setPublicStatsMessage(enabled
+        ? 'Public live stats are now visible on the homepage.'
+        : 'Public live stats are hidden from the homepage.');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to save the setting.';
+      setPublicStatsMessage('Could not save public stats visibility. ' + message);
+    } finally {
+      setSavingPublicStats(false);
+    }
   }
 
   async function saveTaskCategories() {
@@ -1079,6 +1123,32 @@ export default function Admin() {
 
       {tab === 'platform' && (
         <section className="max-w-3xl space-y-4">
+          <div className="rounded-2xl border border-cyan-200 bg-white p-5 shadow-sm dark:border-cyan-900/70 dark:bg-gray-900">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-xl">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">PUBLIC HOMEPAGE</p>
+                <h2 className="mt-1 text-lg font-bold">Show Public Live Stats on Homepage</h2>
+                <p className="mt-1 text-sm text-gray-500">When enabled, visitors can see aggregate user, completed-task and worker-payment totals. No private account or wallet details are displayed.</p>
+              </div>
+              <label className="inline-flex shrink-0 cursor-pointer items-center gap-3">
+                <span className="text-xs font-bold text-gray-500">{showPublicStats ? 'ON' : 'OFF'}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="Show Public Live Stats on Homepage"
+                  aria-checked={showPublicStats}
+                  checked={showPublicStats}
+                  disabled={savingPublicStats}
+                  onChange={(event) => void savePublicStatsVisibility(event.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="al-admin-toggle-track" aria-hidden="true" />
+              </label>
+            </div>
+            {publicStatsMessage && <p role="status" className="mt-3 text-xs font-semibold text-[var(--al-muted)]">{publicStatsMessage}</p>}
+            {savingPublicStats && <p className="mt-2 text-[10px] font-semibold text-cyan-600 dark:text-cyan-300">Saving setting…</p>}
+          </div>
+
           <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
             <h2 className="text-lg font-bold">Task category and platform settings</h2>
             <p className="mt-1 text-sm text-gray-500">Choose which built-in campaign categories appear in the worker marketplace and advertiser wizard. “Other” must remain enabled.</p>
