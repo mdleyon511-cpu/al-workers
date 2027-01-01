@@ -304,7 +304,7 @@ export default function Withdraw() {
                   <label className="block space-y-1.5 text-xs font-bold">
                     <span>{t('withdrawalWalletAddress')}</span>
                     <div className="relative">
-                      <input required value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t('address')} className="al-field min-h-12 pr-20 font-mono text-xs" />
+                      <input required value={address} onChange={(event) => setAddress(event.target.value)} autoComplete="off" spellCheck={false} placeholder={t('address')} className="al-field min-h-12 pr-28 font-mono text-xs" />
                       <button
                         type="button"
                         onClick={pasteWalletAddress}
