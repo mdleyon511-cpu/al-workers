@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createProofSignedUrl } from '@/lib/proof-storage';
 
+type ProofImageState = {
+  value: string;
+  token: number;
+  signedUrl: string;
+  failed: boolean;
+};
+
 export default function AuthorizedProofImage({
   value,
   onZoom,
@@ -12,8 +19,12 @@ export default function AuthorizedProofImage({
   onZoom: (url: string) => void;
   label: string;
 }) {
-  const [signedUrl, setSignedUrl] = useState('');
-  const [failed, setFailed] = useState(false);
+  const [proofState, setProofState] = useState<ProofImageState>({
+    value: '',
+    token: -1,
+    signedUrl: '',
+    failed: false
+  });
   const [refreshToken, setRefreshToken] = useState(0);
   const retried = useRef(false);
   const lastValue = useRef(value);
@@ -25,16 +36,13 @@ export default function AuthorizedProofImage({
     }
 
     let active = true;
-    setSignedUrl('');
-    setFailed(false);
-
     void createProofSignedUrl(value)
       .then((url) => {
-        if (active) setSignedUrl(url);
+        if (active) setProofState({ value, token: refreshToken, signedUrl: url, failed: false });
       })
       .catch((error) => {
         console.error('[proof-image] signed URL failed:', error);
-        if (active) setFailed(true);
+        if (active) setProofState({ value, token: refreshToken, signedUrl: '', failed: true });
       });
 
     return () => {
@@ -43,6 +51,10 @@ export default function AuthorizedProofImage({
   }, [value, refreshToken]);
 
   if (!value) return null;
+
+  const stateIsCurrent = proofState.value === value && proofState.token === refreshToken;
+  const signedUrl = stateIsCurrent ? proofState.signedUrl : '';
+  const failed = stateIsCurrent && proofState.failed;
 
   if (failed) {
     return (
@@ -74,7 +86,7 @@ export default function AuthorizedProofImage({
             retried.current = true;
             setRefreshToken((current) => current + 1);
           } else {
-            setFailed(true);
+            setProofState({ value, token: refreshToken, signedUrl: '', failed: true });
           }
         }}
         className="h-36 w-full max-w-[240px] cursor-zoom-in object-cover transition duration-200 group-hover:scale-[1.03]"

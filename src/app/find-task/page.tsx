@@ -245,7 +245,7 @@ export default function FindTask() {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--al-border)] pt-4">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--al-muted)]" aria-live="polite">
             <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
-            <strong className="text-base font-extrabold tabular-nums text-[var(--al-text)]">{loading ? '—' : visibleTasks.length}</strong>
+            <strong className="text-base font-extrabold tabular-nums text-[var(--al-text)]">{loading ? '—' : tasks.length}</strong>
             <span>{t('tasksAvailable')}</span>
           </div>
         </div>
