@@ -91,37 +91,49 @@ export default function Home() {
   const router=useRouter();
   const [sessionChecked,setSessionChecked]=useState(false);
 
-  // Keep the marketing page hidden until the existing auth session has been checked.
-  // The proxy handles cookie-backed sessions before rendering; this is a safe
-  // client fallback for sessions that need to be refreshed in the browser.
+  // Check the browser session without allowing the public homepage to remain
+  // on a loading screen forever. The server proxy handles cookie-backed sessions.
   useEffect(()=>{
     let active=true;
-    void (async()=>{
-      try {
-        const supabase=createClient();
-        const {data:{session},error:sessionError}=await supabase.auth.getSession();
-        if(!active) return;
-        if(!sessionError&&session?.user) {
-          router.replace('/dashboard');
-          router.refresh();
-          return;
-        }
+    let redirected=false;
+    const supabase=createClient();
 
-        const {data,error}=await supabase.auth.getUser();
-        if(!active) return;
-        if(!error&&data.user) {
-          router.replace('/dashboard');
-          router.refresh();
-          return;
-        }
+    const goToDashboard=()=>{
+      if(!active||redirected) return;
+      redirected=true;
+      router.replace('/dashboard');
+      router.refresh();
+    };
 
-        setSessionChecked(true);
-      } catch(error) {
-        console.error('[home] session check failed:',error);
-        if(active) setSessionChecked(true);
+    const timeout=window.setTimeout(()=>{
+      if(!active||redirected) return;
+      console.warn('[home] session check timed out; showing the public homepage');
+      setSessionChecked(true);
+    },2500);
+
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      if(session?.user) goToDashboard();
+    });
+
+    void supabase.auth.getSession().then(({data,error})=>{
+      if(!active||redirected) return;
+      if(!error&&data.session?.user) {
+        goToDashboard();
+        return;
       }
-    })();
-    return ()=>{active=false;};
+      setSessionChecked(true);
+      window.clearTimeout(timeout);
+    }).catch(error=>{
+      console.error('[home] session check failed:',error);
+      if(active&&!redirected) setSessionChecked(true);
+      window.clearTimeout(timeout);
+    });
+
+    return ()=>{
+      active=false;
+      window.clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
   },[router]);
 
   if(!sessionChecked) {
