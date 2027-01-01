@@ -320,14 +320,17 @@ html.dark * {
   }
 
   .al-notification-menu {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: 0;
+    position: fixed;
+    top: 76px;
+    right: clamp(12px, 2vw, 24px);
     z-index: 60;
-    width: min(360px, calc(100vw - 28px));
+    display: flex;
+    width: min(380px, calc(100vw - 24px));
+    max-height: min(520px, calc(100dvh - 88px));
+    flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--al-border);
-    border-radius: 15px;
+    border-radius: 17px;
     background: var(--al-surface);
     box-shadow: var(--al-shadow);
   }

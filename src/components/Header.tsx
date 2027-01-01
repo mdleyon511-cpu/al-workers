@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { useWorkMode } from '@/lib/work-mode';
 import LanguageSelect from './LanguageSelect';
+import AutoTranslate from './AutoTranslate';
 
 export default function Header({
   onMenu,
@@ -20,6 +21,7 @@ export default function Header({
   const [session, setSession] = useState<any>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [notificationError, setNotificationError] = useState('');
@@ -44,6 +46,7 @@ export default function Header({
       if (!nextSession) {
         setBalance(null);
         setNotifications([]);
+        setUnreadCount(0);
         setNotificationsOpen(false);
       }
     });
@@ -91,40 +94,65 @@ export default function Header({
   }, [session, tick]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
 
     const supabase = createClient();
     let active = true;
 
     async function loadNotifications() {
       try {
-        const { data, error } = await supabase
-          .from('notifications')
-          .select('id, title, message, link, is_read, created_at')
-          .eq('user_id', session.user.id)
-          .order('created_at', { ascending: false })
-          .limit(10);
-
-        if (error) {
-          console.error('[Header] notifications:', error.message);
-          return;
+        const [listResult, unreadResult] = await Promise.all([
+          supabase.from('notifications')
+            .select('id, title, message, link, is_read, created_at')
+            .eq('user_id', session.user.id)
+            .order('created_at', { ascending: false })
+            .limit(8),
+          supabase.from('notifications')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', session.user.id)
+            .eq('is_read', false)
+        ]);
+        if (listResult.error) throw listResult.error;
+        if (unreadResult.error) throw unreadResult.error;
+        if (active) {
+          setNotifications(listResult.data || []);
+          setUnreadCount(unreadResult.count || 0);
+          setNotificationError('');
         }
-        if (active) setNotifications(data || []);
-      } catch (error) {
-        console.error('[Header] notifications failed:', error);
+      } catch (loadError: any) {
+        console.error('[Header] notifications:', loadError?.message || loadError);
+        if (active) setNotificationError(t('notificationLoadError'));
       }
     }
 
     void loadNotifications();
-    const intervalId = setInterval(() => void loadNotifications(), 30000);
+    const channel = supabase
+      .channel('user-notifications-' + session.user.id)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'notifications',
+        filter: 'user_id=eq.' + session.user.id
+      }, () => { void loadNotifications(); })
+      .subscribe();
+
+    const intervalId = window.setInterval(() => {
+      if (!document.hidden) void loadNotifications();
+    }, 60000);
+    const handleFocus = () => { void loadNotifications(); };
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       active = false;
-      clearInterval(intervalId);
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+      void supabase.removeChannel(channel);
     };
-  }, [session]);
-
-  const unreadCount = notifications.filter((item) => !item.is_read).length;
+  }, [session, t]);
 
   async function markAllNotificationsRead() {
     if (!session || unreadCount === 0 || notificationBusy) return;
@@ -141,6 +169,7 @@ export default function Header({
 
       if (error) throw error;
       setNotifications((items) => items.map((item) => ({ ...item, is_read: true })));
+      setUnreadCount(0);
     } catch (error: any) {
       console.error('[Header] mark all notifications read:', error?.message || error);
       setNotificationError(t('actionFailed'));
@@ -162,11 +191,17 @@ export default function Header({
         setNotifications((items) => items.map((notification) =>
           notification.id === item.id ? { ...notification, is_read: true } : notification
         ));
+        setUnreadCount((count) => Math.max(0, count - 1));
+      } else {
+        setNotificationError(t('actionFailed'));
       }
     }
 
     setNotificationsOpen(false);
-    router.push(item.link || '/dashboard');
+    const target = typeof item.link === 'string' && item.link.startsWith('/') && !item.link.startsWith('//')
+      ? item.link
+      : '/dashboard';
+    router.push(target);
   }
 
   return (
@@ -244,7 +279,7 @@ export default function Header({
                       </p>
                     )}
 
-                    <div className="max-h-[min(420px,70vh)] overflow-y-auto">
+                    <div className="min-h-0 flex-1 overflow-y-auto">
                       {notifications.length === 0 && (
                         <p className="p-5 text-sm text-[var(--al-muted)]">{t('noNotifications')}</p>
                       )}
@@ -257,14 +292,20 @@ export default function Header({
                         >
                           <span className="flex items-center gap-2 text-sm font-semibold">
                             {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" />}
-                            {item.title || t('notifications')}
+                            <AutoTranslate text={item.title || t('notifications')} />
                           </span>
-                          <span className="mt-1 block text-xs leading-relaxed text-[var(--al-muted)]">{item.message}</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-[var(--al-muted)]"><AutoTranslate text={item.message || ''} /></span>
                           <span className="mt-1.5 block text-[10px] text-[var(--al-muted)]">
                             {new Date(item.created_at).toLocaleString()}
                           </span>
                         </button>
                       ))}
+                    </div>
+                    <div className="shrink-0 border-t border-[var(--al-border)] px-4 py-3">
+                      <Link href="/notifications" onClick={() => setNotificationsOpen(false)}
+                        className="flex min-h-9 items-center justify-center rounded-lg bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950">
+                        {t('notificationViewAll')} →
+                      </Link>
                     </div>
                   </div>
                 )}
