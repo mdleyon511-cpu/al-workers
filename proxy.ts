@@ -25,6 +25,16 @@ function matchesPath(pathname: string, root: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
+  // Consolidate the previous Vercel hostname onto the official custom domain.
+  // Keep the full path and query string so old indexed URLs resolve cleanly.
+  if (request.nextUrl.hostname === 'al-workers.vercel.app') {
+    const canonicalUrl = request.nextUrl.clone();
+    canonicalUrl.protocol = 'https:';
+    canonicalUrl.hostname = 'al-workers.online';
+    canonicalUrl.port = '';
+    return NextResponse.redirect(canonicalUrl, 308);
+  }
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
