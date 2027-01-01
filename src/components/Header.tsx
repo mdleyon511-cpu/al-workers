@@ -94,11 +94,7 @@ export default function Header({
   }, [session, tick]);
 
   useEffect(() => {
-    if (!session) {
-      setNotifications([]);
-      setUnreadCount(0);
-      return;
-    }
+    if (!session) return;
 
     const supabase = createClient();
     let active = true;
