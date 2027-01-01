@@ -45,8 +45,19 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
+
+  // Read the persisted session first for fast navigation decisions. This is
+  // only used to route away from public entry pages, never to authorize access.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user && (path === '/' || path === '/login' || path === '/signup')) {
+    const redirect = NextResponse.redirect(new URL('/dashboard', request.url));
+    redirect.headers.set('X-Robots-Tag', NO_INDEX_HEADER);
+    return redirect;
+  }
+
+  // Always validate users with getUser() before allowing access to protected routes.
+  const { data: { user } } = await supabase.auth.getUser();
   const isProtected = PROTECTED.some((protectedPath) => matchesPath(path, protectedPath));
   const shouldNoIndex = NO_INDEX_PATHS.some((privatePath) => matchesPath(path, privatePath));
 
@@ -56,8 +67,6 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  // Redirect authenticated visitors from the public homepage before it renders.
-  // This prevents the landing page from flashing while the client checks the session.
   if (user && (path === '/' || path === '/login' || path === '/signup')) {
     const redirect = NextResponse.redirect(new URL('/dashboard', request.url));
     redirect.headers.set('X-Robots-Tag', NO_INDEX_HEADER);
