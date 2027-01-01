@@ -20,7 +20,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 function cleanText(value: string): string {
-  return value.replace(/[\\u0000-\\u001F\\u007F]/g, ' ').replace(/\\s+/g, ' ').trim();
+  return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -53,10 +53,10 @@ export async function sendNewTaskTelegramAlert(task: NewTaskAlert): Promise<void
     '👥 Worker slots: ' + task.workerSlots.toLocaleString('en-US'),
     '',
     '🔗 Start earning: https://al-workers.online'
-  ].join('\\n');
+  ].join('\n');
 
   try {
-    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    const response = await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
