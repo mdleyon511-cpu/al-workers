@@ -126,29 +126,33 @@ export default function PostTask() {
 
     setBusy(true);
     try {
-      const supabase = createClient();
       const validLinks = links.filter((item) => item.url.trim()).map((item) => ({
         instruction: item.instruction.trim(),
         url: item.url.trim()
       }));
-      const { data, error } = await supabase.rpc('post_task', {
-        p_title: title.trim(),
-        p_details: details.trim(),
-        p_links: validLinks,
-        p_price: Number(price),
-        p_workers: Number(workers),
-        p_proof_screenshot: shot,
-        p_proof_text: textProof,
-        p_proof_screenshot_instruction: shot ? shotInstruction.trim() : '',
-        p_proof_text_instruction: textProof ? textInstruction.trim() : '',
-        p_category: category || 'other'
+      const response = await fetch('/api/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          details: details.trim(),
+          links: validLinks,
+          price: Number(price),
+          workers: Number(workers),
+          proofScreenshot: shot,
+          proofText,
+          proofScreenshotInstruction: shot ? shotInstruction.trim() : '',
+          proofTextInstruction: textProof ? textInstruction.trim() : '',
+          category: category || 'other'
+        })
       });
-      if (error) {
-        setMessage('❌ ' + error.message);
+      const result = await response.json().catch(() => ({})) as { campaignId?: unknown; error?: unknown };
+      if (!response.ok) {
+        setMessage('❌ ' + (typeof result.error === 'string' ? result.error : t('requestFailed')));
         return;
       }
       notifyBalanceChanged();
-      const campaignId = typeof data === 'string' ? data : '';
+      const campaignId = typeof result.campaignId === 'string' ? result.campaignId : '';
       router.push(campaignId ? '/advertiser?created=1' : '/advertiser');
     } catch (error: any) {
       console.error('[post-task] launch failed:', error);
