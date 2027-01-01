@@ -358,15 +358,30 @@ export default function Withdraw() {
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="al-page-eyebrow">{t('withdrawalHistoryEyebrow')}</p><h2 className="mt-1 text-lg font-extrabold">{t('withdrawalRequests')}</h2></div><span className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface)] px-3 py-2 text-xs font-bold text-[var(--al-muted)]">{visibleRequests.length} {t('requests')}</span></div>
         <div className="al-card flex flex-wrap gap-2 p-3">{filters.map((option) => <button key={option.value} type="button" onClick={() => setFilter(option.value)} aria-pressed={filter === option.value} className={'rounded-full px-3 py-2 text-xs font-bold ' + (filter === option.value ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-[var(--al-surface-soft)] text-[var(--al-muted)]')}>{option.label} <span className="ml-1 opacity-70">{option.value === 'all' ? requests.length : requests.filter((item) => item.status === option.value).length}</span></button>)}</div>
         {visibleRequests.length === 0 ? <div className="al-card px-5 py-10 text-center"><h3 className="text-sm font-extrabold">{requests.length === 0 ? t('noWithdrawalRequests') : t('noRequestsForFilter')}</h3><p className="mt-1 text-xs text-[var(--al-muted)]">{t('withdrawalHistoryEmptyHelp')}</p></div>
-        : <div className="grid gap-3 lg:grid-cols-2">{visibleRequests.map((item) => <article key={item.id} className="al-card min-w-0 p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold text-[var(--al-muted)]">{t('withdrawalAmount')}</p><p className="mt-1 text-xl font-extrabold tabular-nums">{'$' + Number(item.amount).toFixed(2)} <span className="text-xs text-[var(--al-muted)]">USDT</span></p>{Number(item.bdt_amount) > 0 && <p className="mt-1 text-[10px] text-[var(--al-muted)]">{'৳' + Number(item.bdt_amount).toFixed(2)} BDT</p>}</div><WithdrawStatus status={item.status} t={t} /></div>
-          <div className="mt-4 grid gap-2 border-t border-[var(--al-border)] pt-3 text-xs sm:grid-cols-2">
-            <div><span className="text-[10px] text-[var(--al-muted)]">{t('paymentMethod')}</span><p className="mt-0.5 font-bold">{item.payment_method === 'bkash' ? t('bkash') : item.payment_method === 'nagad' ? t('nagad') : t('usdtBep20')}</p></div>
-            <div><span className="text-[10px] text-[var(--al-muted)]">{t('requestDate')}</span><p className="mt-0.5 font-semibold">{new Date(item.created_at).toLocaleString()}</p></div>
-            <div className="min-w-0 sm:col-span-2"><span className="text-[10px] text-[var(--al-muted)]">{t('payoutDestination')}</span><p className="mt-0.5 break-all font-mono text-[10px]">{item.receiver_phone || item.address}</p></div>
-            {item.status === 'rejected' && item.reason && <div className="rounded-lg bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 sm:col-span-2"><strong>{t('rejectReason')}:</strong> {item.reason}</div>}
-          </div>
-        </article>)}</div>}
+        : <div className="space-y-2">{visibleRequests.map((item) => {
+          const paymentLabel = item.payment_method === 'bkash' ? t('bkash') : item.payment_method === 'nagad' ? t('nagad') : t('usdtBep20');
+          return (
+            <article key={item.id} className="al-card group min-w-0 overflow-hidden transition duration-150 hover:-translate-y-px hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-3 sm:gap-4 sm:px-4">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">↗</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-extrabold text-[var(--al-text)]">{t('withdraw')}</span>
+                  <span className="mt-1 block truncate text-[10px] font-semibold text-[var(--al-muted)]">{paymentLabel} · {new Date(item.created_at).toLocaleString()}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-rose-600 dark:text-rose-300">{'$' + Number(item.amount).toFixed(2)} <span className="text-[9px] font-bold text-[var(--al-muted)]">USDT</span></span>
+                  {Number(item.bdt_amount) > 0 && <span className="mt-0.5 block text-[10px] font-semibold text-[var(--al-muted)]">{'৳' + Number(item.bdt_amount).toFixed(2)} BDT</span>}
+                </span>
+                <WithdrawStatus status={item.status} t={t} />
+              </div>
+              <div className="ml-12 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--al-border)] px-3 py-2 text-[10px] sm:px-4">
+                <span className="font-bold text-[var(--al-muted)]">{t('payoutDestination')}:</span>
+                <span className="min-w-0 break-all font-mono text-[var(--al-text)]">{item.receiver_phone || item.address}</span>
+                {item.status === 'rejected' && item.reason && <span className="basis-full rounded-lg bg-rose-50 px-2 py-1.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><strong>{t('rejectReason')}:</strong> {item.reason}</span>}
+              </div>
+            </article>
+          );
+        })}</div>}
       </section>
       <WalletActivity refreshKey={refreshKey} />
     </div>

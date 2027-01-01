@@ -689,7 +689,7 @@ export default function Admin() {
               <p className="mt-1 text-xs text-[var(--al-muted)]">{withdrawals.length ? 'Try another status or search term.' : 'New worker payout requests will appear here.'}</p>
             </div>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="space-y-2">
               {visibleWithdrawals.map((item) => {
                 const isUsdt = item.payment_method === 'usdt_bep20';
                 const destination = isUsdt ? item.address : (item.receiver_phone || item.address);
@@ -697,18 +697,22 @@ export default function Admin() {
                 const busy = financeBusy === 'withdrawal:' + item.id;
                 const statusClass = item.status === 'complete' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : item.status === 'rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200';
                 return (
-                  <article key={item.id} className="al-card min-w-0 overflow-hidden">
-                    <div className="border-b border-[var(--al-border)] p-4 sm:p-5">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Worker</p><h3 className="mt-1 truncate text-base font-extrabold">@{item.profiles?.username || 'Unknown worker'}</h3><p className="mt-1 text-[10px] text-[var(--al-muted)]">{new Date(item.created_at).toLocaleString()}</p></div>
-                        <span className={'shrink-0 rounded-full px-3 py-1.5 text-[10px] font-extrabold capitalize ' + statusClass}>{item.status === 'complete' ? 'Completed' : item.status}</span>
+                  <article key={item.id} className="al-card group min-w-0 overflow-hidden p-3 transition duration-150 hover:-translate-y-px hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700 sm:p-4">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">↗</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[9px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">Worker payout</p>
+                        <h3 className="mt-0.5 truncate text-sm font-extrabold text-[var(--al-text)]">@{item.profiles?.username || 'Unknown worker'}</h3>
+                        <p className="mt-0.5 text-[10px] text-[var(--al-muted)]">{new Date(item.created_at).toLocaleString()} · {isUsdt ? 'USDT · BEP-20' : item.payment_method === 'bkash' ? 'bKash' : 'Nagad'}</p>
                       </div>
-                      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-                        <div><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Requested amount</p><p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--al-text)]">{'$' + Number(item.amount || 0).toFixed(2)} <span className="text-xs text-[var(--al-muted)]">USDT</span></p>{Number(item.bdt_amount) > 0 && <p className="mt-1 text-xs font-semibold text-[var(--al-muted)]">৳{Number(item.bdt_amount).toFixed(2)} BDT</p>}</div>
-                        <span className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-3 py-2 text-xs font-bold text-[var(--al-text)]">{isUsdt ? 'USDT · BEP-20' : item.payment_method === 'bkash' ? 'bKash' : 'Nagad'}</span>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Requested</p>
+                        <p className="mt-0.5 whitespace-nowrap text-sm font-extrabold tabular-nums text-rose-600 dark:text-rose-300">{'$' + Number(item.amount || 0).toFixed(2)} <span className="text-[9px] text-[var(--al-muted)]">USDT</span></p>
+                        {Number(item.bdt_amount) > 0 && <p className="mt-0.5 text-[10px] font-semibold text-[var(--al-muted)]">৳{Number(item.bdt_amount).toFixed(2)} BDT</p>}
                       </div>
+                      <span className={'shrink-0 rounded-full px-3 py-1.5 text-[10px] font-extrabold capitalize ' + statusClass}>{item.status === 'complete' ? 'Completed' : item.status}</span>
                     </div>
-                    <div className="space-y-3 p-4 sm:p-5">
+                    <div className="space-y-3 pt-3">
                       <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3">
                         <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">{isUsdt ? 'Destination wallet address' : 'Receiver number'}</p><button type="button" onClick={() => void copyFinanceValue(destination || '')} disabled={!destination} className="text-[10px] font-extrabold text-blue-600 hover:underline disabled:opacity-40 dark:text-blue-400">Copy</button></div>
                         <p className="mt-2 break-all font-mono text-xs font-semibold leading-5 text-[var(--al-text)]">{destination || 'Not provided'}</p>
@@ -780,19 +784,29 @@ export default function Admin() {
           {visibleFunds.length === 0 ? (
             <div className="al-card px-5 py-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--al-surface-soft)] text-xl">➕</div><h3 className="mt-3 text-sm font-extrabold">{funds.length ? 'No matching deposits' : 'No deposit requests yet'}</h3><p className="mt-1 text-xs text-[var(--al-muted)]">{funds.length ? 'Try another status or search term.' : 'Incoming funding requests will appear here.'}</p></div>
           ) : (
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="space-y-2">
               {visibleFunds.map((item) => {
                 const isUsdt = item.payment_method === 'usdt_bep20';
                 const action = fundActions[item.id] || '';
                 const busy = financeBusy === 'fund:' + item.id;
                 const statusClass = item.status === 'verified' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : item.status === 'rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200';
                 return (
-                  <article key={item.id} className="al-card min-w-0 overflow-hidden">
-                    <div className="border-b border-[var(--al-border)] p-4 sm:p-5">
-                      <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Worker</p><h3 className="mt-1 truncate text-base font-extrabold">@{item.profiles?.username || 'Unknown worker'}</h3><p className="mt-1 text-[10px] text-[var(--al-muted)]">{new Date(item.created_at).toLocaleString()}</p></div><span className={'shrink-0 rounded-full px-3 py-1.5 text-[10px] font-extrabold capitalize ' + statusClass}>{item.status}</span></div>
-                      <div className="mt-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Deposit amount</p><p className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--al-text)]">{'$' + Number(item.amount || 0).toFixed(2)} <span className="text-xs text-[var(--al-muted)]">USDT</span></p>{Number(item.bdt_amount) > 0 && <p className="mt-1 text-xs font-semibold text-[var(--al-muted)]">৳{Number(item.bdt_amount).toFixed(2)} BDT</p>}</div><span className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-3 py-2 text-xs font-bold text-[var(--al-text)]">{isUsdt ? 'USDT · BEP-20' : item.payment_method === 'bkash' ? 'bKash' : 'Nagad'}</span></div>
+                  <article key={item.id} className="al-card group min-w-0 overflow-hidden p-3 transition duration-150 hover:-translate-y-px hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700 sm:p-4">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">＋</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[9px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">Deposit request</p>
+                        <h3 className="mt-0.5 truncate text-sm font-extrabold text-[var(--al-text)]">@{item.profiles?.username || 'Unknown worker'}</h3>
+                        <p className="mt-0.5 text-[10px] text-[var(--al-muted)]">{new Date(item.created_at).toLocaleString()} · {isUsdt ? 'USDT · BEP-20' : item.payment_method === 'bkash' ? 'bKash' : 'Nagad'}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--al-muted)]">Deposit amount</p>
+                        <p className="mt-0.5 whitespace-nowrap text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{'+$' + Number(item.amount || 0).toFixed(2)} <span className="text-[9px] text-[var(--al-muted)]">USDT</span></p>
+                        {Number(item.bdt_amount) > 0 && <p className="mt-0.5 text-[10px] font-semibold text-[var(--al-muted)]">৳{Number(item.bdt_amount).toFixed(2)} BDT</p>}
+                      </div>
+                      <span className={'shrink-0 rounded-full px-3 py-1.5 text-[10px] font-extrabold capitalize ' + statusClass}>{item.status}</span>
                     </div>
-                    <div className="space-y-3 p-4 sm:p-5">
+                    <div className="space-y-3 pt-3">
                       <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3"><p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--al-muted)]">Transaction reference</p><div className="mt-2 flex items-start justify-between gap-2"><p className="min-w-0 break-all font-mono text-xs font-semibold leading-5 text-[var(--al-text)]">{item.tx_hash || 'Not provided'}</p>{item.tx_hash && <button type="button" onClick={() => void copyFinanceValue(item.tx_hash)} className="shrink-0 text-[10px] font-extrabold text-blue-600 hover:underline dark:text-blue-400">Copy</button>}</div>{isUsdt && <p className="mt-2 text-[10px] leading-5 text-[var(--al-muted)]">Manually verify the transaction on the correct BNB Smart Chain network before crediting this deposit.</p>}</div>
                       {(item.sender_phone || item.sender_address) && <div className="text-xs"><span className="text-[var(--al-muted)]">Sender: </span><span className="break-all font-mono font-semibold">{item.sender_phone || item.sender_address}</span></div>}
                       {item.review_reason && <div className="rounded-xl bg-[var(--al-surface-soft)] p-3 text-xs"><strong>Review note:</strong> {item.review_reason}</div>}
