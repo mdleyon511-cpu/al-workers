@@ -5,6 +5,7 @@ import LanguageSelect from '@/components/LanguageSelect';
 import ThemeToggle from '@/components/ThemeToggle';
 import { PUBLIC_CONTENT, type PublicStep } from '@/lib/public-content';
 import { useLang } from '@/lib/i18n';
+import SocialLinks from '@/components/SocialLinks';
 
 function PageHero({ eyebrow, title, description, action }: { eyebrow:string; title:string; description:string; action?:React.ReactNode }) {
   return (
@@ -98,6 +99,7 @@ export function PublicFooter() {
           <Link href="/contact">{copy.nav.contact}</Link>
         </nav>
       </div>
+      <SocialLinks className="mt-5 border-t border-[var(--al-border)] pt-4" />
       <div className="al-public-footer-bottom"><span>© {new Date().getFullYear()} AL Workers</span><span>{copy.footer.copyright}</span><span>USDT · BNB Smart Chain</span></div>
     </footer>
   );

@@ -9,6 +9,7 @@ import { isSuperAdminEmail } from '@/lib/profile';
 import { useWorkMode } from '@/lib/work-mode';
 import ThemeToggle from './ThemeToggle';
 import LanguageSelect from './LanguageSelect';
+import SocialLinks from './SocialLinks';
 
 const icons: Record<string, string> = {
   dashboard: 'M3 12l9-9 9 9M5 10v10h14V10',
@@ -276,6 +277,8 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         )}
 
         {!session && <div className="flex-1" />}
+
+        <SocialLinks className="mt-auto border-t border-[var(--al-border)] px-4 pb-4 pt-3" />
       </aside>
     </>
   );
