@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useLang } from '@/lib/i18n';
 import { isSuperAdminEmail } from '@/lib/profile';
@@ -226,17 +226,21 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
             <nav id="primary-navigation" aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
               <div className="space-y-1">
                 {navigationItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onClose}
-                    aria-current={isActive(item.href) ? 'page' : undefined}
-                    className={linkClass(item.href)}
-                  >
-                    <Icon path={item.icon} className="h-[18px] w-[18px] shrink-0" />
-                    <span className="min-w-0 flex-1">{item.label}</span>
-                    {isActive(item.href) && <span className="h-1.5 w-1.5 rounded-full bg-white/90" />}
-                  </Link>
+                  <Fragment key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onClose}
+                      aria-current={isActive(item.href) ? 'page' : undefined}
+                      className={linkClass(item.href)}
+                    >
+                      <Icon path={item.icon} className="h-[18px] w-[18px] shrink-0" />
+                      <span className="min-w-0 flex-1">{item.label}</span>
+                      {isActive(item.href) && <span className="h-1.5 w-1.5 rounded-full bg-white/90" />}
+                    </Link>
+                    {item.href === '/rules' && (
+                      <SocialLinks compact className="mt-3 border-t border-[var(--al-border)] pt-3" />
+                    )}
+                  </Fragment>
                 ))}
               </div>
             </nav>
@@ -277,8 +281,6 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         )}
 
         {!session && <div className="flex-1" />}
-
-        <SocialLinks className="mt-auto border-t border-[var(--al-border)] px-4 pb-4 pt-3" />
       </aside>
     </>
   );
