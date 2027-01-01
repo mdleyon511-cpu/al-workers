@@ -50,7 +50,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isPublicRoute]);
 
   // Close the mobile drawer after navigation.
   useEffect(() => {
