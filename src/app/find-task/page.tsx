@@ -91,10 +91,11 @@ export default function FindTask() {
 
   useEffect(() => {
     const updateSaved = () => setSavedIds(readSavedTaskIds());
-    updateSaved();
+    const savedTaskTimer = window.setTimeout(updateSaved, 0);
     window.addEventListener('al-saved-tasks-changed', updateSaved);
     window.addEventListener('storage', updateSaved);
     return () => {
+      window.clearTimeout(savedTaskTimer);
       window.removeEventListener('al-saved-tasks-changed', updateSaved);
       window.removeEventListener('storage', updateSaved);
     };
