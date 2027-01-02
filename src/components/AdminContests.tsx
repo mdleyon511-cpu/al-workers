@@ -32,9 +32,14 @@ export default function AdminContests() {
     return !error;
   }
 
-  const save = (pool: any) => run(() => createClient().rpc('admin_save_contest', {
-    p: { ...pool, prizes: pool.prizes.map((v: any) => Number(v) || 0), starts_at: pool.starts_at, ends_at: pool.ends_at },
-  }), 'Saved.');
+  const save = (pool: any) => run(async () => {
+    const response = await fetch('/api/admin/save-contest', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pool: { ...pool, prizes: pool.prizes.map((v: any) => Number(v) || 0) } }),
+    });
+    const result = await response.json().catch(() => null);
+    return { error: response.ok ? null : { message: result?.error || 'Could not save the pool.' } };
+  }, 'Saved.');
 
   async function award(pool: Pool) {
     const top = pool.top.slice(0, 3);

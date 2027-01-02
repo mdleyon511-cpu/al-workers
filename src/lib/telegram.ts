@@ -221,3 +221,53 @@ export async function sendContestWinnersTelegramAlert(title: string, winners: Co
     console.warn('[telegram] Winners post failed or timed out; prizes were unaffected.');
   }
 }
+
+type ContestStart = {
+  title: string; pool_type: string; description: string; starts_at: string; ends_at: string;
+  prizes: number[]; labels: string[];
+};
+
+/** "New contest" post, sent once per pool. Contains pool settings only, no user data. */
+export async function sendContestStartTelegramAlert(pool: ContestStart): Promise<void> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const channelId = process.env.TELEGRAM_CHANNEL_ID?.trim();
+  if (!botToken || !channelId) {
+    console.warn('[telegram] Missing Telegram server environment variables; skipping contest post.');
+    return;
+  }
+
+  const types: Record<string, string> = { workers: 'Top Workers', depositors: 'Top Depositors', referrers: 'Top Referrers' };
+  const utc = (value: string) => new Date(value).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const description = Array.from(cleanText(pool.description || ''));
+
+  const message = [
+    '🏆 NEW CONTEST LIVE — AL WORKERS',
+    '',
+    '📌 ' + cleanText(pool.title),
+    '🎯 Type: ' + (types[pool.pool_type] || pool.pool_type),
+    ...(description.length ? ['📝 ' + description.slice(0, 200).join('') + (description.length > 200 ? '…' : '')] : []),
+    '',
+    ...['🥇 1st', '🥈 2nd', '🥉 3rd'].map((place, i) => {
+      const prize = [Number(pool.prizes[i]) > 0 ? '$' + Number(pool.prizes[i]).toFixed(2) + ' USDT' : '', cleanText(pool.labels[i] || '')]
+        .filter(Boolean).join(' + ');
+      return place + ' Place: ' + (prize || '—');
+    }),
+    '',
+    ...(new Date(pool.starts_at).getTime() > Date.now() ? ['🕒 Starts: ' + utc(pool.starts_at)] : []),
+    '⏳ Ends: ' + utc(pool.ends_at),
+    '📊 Join now: https://al-workers.online/leaderboard'
+  ].join('\n');
+
+  try {
+    const response = await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: channelId, text: message, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+      cache: 'no-store'
+    });
+    if (!response.ok) console.warn('[telegram] Contest post was not accepted (HTTP ' + response.status + ').');
+  } catch {
+    console.warn('[telegram] Contest post failed or timed out; the pool was saved.');
+  }
+}
