@@ -74,6 +74,8 @@ export default function Admin() {
   const [reports, setReports] = useState<any[]>([]);
   const [rules, setRules] = useState('');
   const [annText, setAnnText] = useState('');
+  const [annTitle, setAnnTitle] = useState('');
+  const [annEditId, setAnnEditId] = useState('');
   const [search, setSearch] = useState('');
   const [ticketSearch, setTicketSearch] = useState('');
   const [ticketStatus, setTicketStatus] = useState('all');
@@ -454,10 +456,12 @@ export default function Admin() {
   }
   async function postAnn(e: any) {
     e.preventDefault();
-    if (!annText) return;
-    const { error } = await supabase.rpc('admin_post_announcement', { p_message: annText });
+    if (!annText.trim()) return;
+    const { error } = annEditId
+      ? await supabase.rpc('admin_update_announcement', { p_id: annEditId, p_message: annText, p_title: annTitle })
+      : await supabase.rpc('admin_post_announcement', { p_message: annText, p_title: annTitle });
     if (error) return alert('❌ ' + error.message);
-    setAnnText('');
+    resetAnnouncementForm();
     load();
   }
   async function savePaymentSettings(e: FormEvent<HTMLFormElement>) {
@@ -523,16 +527,17 @@ export default function Admin() {
     setPlatformMessage('✅ Task categories saved.');
   }
 
-  async function editAnnouncement(id: string, currentMessage: string) {
-    const next = prompt('Edit announcement:', currentMessage);
-    if (next === null) return;
-    if (!next.trim()) return alert('Announcement cannot be empty.');
-    if (!confirm('Save these announcement changes?')) return;
-    const { error } = await supabase.rpc('admin_update_announcement', { p_id: id, p_message: next.trim() });
-    if (error) return alert('❌ ' + error.message);
-    await load();
+  function editAnnouncement(item: any) {
+    setAnnEditId(item.id);
+    setAnnTitle(item.title || '');
+    setAnnText(item.message);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-
+  function resetAnnouncementForm() {
+    setAnnEditId('');
+    setAnnTitle('');
+    setAnnText('');
+  }
   async function deleteAnnouncement(id: string) {
     if (!confirm('Delete this announcement? This cannot be undone.')) return;
     const { error } = await supabase.rpc('admin_delete_announcement', { p_id: id });
@@ -1061,14 +1066,19 @@ export default function Admin() {
         <div className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">PLATFORM COMMUNICATIONS</p>
-            <h2 className="mt-1 text-xl font-bold">Publish an announcement</h2>
+            <h2 className="mt-1 text-xl font-bold">{annEditId ? 'Edit announcement' : 'Publish an announcement'}</h2>
             <p className="mt-1 text-sm text-gray-500">Share service notices and platform updates with every user.</p>
             <form onSubmit={postAnn} className="mt-4 space-y-3">
-              <textarea required maxLength={3000} rows={4} placeholder="Write a clear announcement..." value={annText} onChange={(e) => setAnnText(e.target.value)}
+              <label className="block text-xs font-bold">Title (optional)
+                <input maxLength={120} placeholder="Short headline" value={annTitle} onChange={(e) => setAnnTitle(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-gray-300 bg-transparent px-3.5 py-3 text-sm font-semibold focus:border-cyan-500 dark:border-gray-700" />
+              </label>
+              <textarea aria-label="Message" required maxLength={3000} rows={4} placeholder="Write a clear announcement..." value={annText} onChange={(e) => setAnnText(e.target.value)}
                 className="w-full rounded-xl border border-gray-300 bg-transparent px-3.5 py-3 text-sm dark:border-gray-700" />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-gray-500">{annText.length}/3000</span>
-                <button disabled={!annText.trim()} className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Publish announcement</button>
+                <button disabled={!annText.trim()} className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">{annEditId ? 'Save changes' : 'Publish announcement'}</button>
+                {annEditId && <button type="button" onClick={resetAnnouncementForm} className="text-sm font-semibold">Cancel edit</button>}
               </div>
             </form>
           </div>
@@ -1079,11 +1089,12 @@ export default function Admin() {
               const downs = Number(voteSummary?.downvotes || 0);
               return (
                 <div key={a.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                  {a.title && <h3 className="mb-1 break-words text-base font-extrabold text-blue-900 dark:text-cyan-300">{a.title}</h3>}
                   <p className="whitespace-pre-wrap text-sm leading-6">{a.message}</p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800">
                     <span>👍 {ups} · 👎 {downs} · {new Date(a.created_at).toLocaleString()}</span>
                     <span className="flex gap-2">
-                      <button type="button" onClick={() => editAnnouncement(a.id, a.message)} className="font-semibold text-blue-700 dark:text-blue-300">Edit</button>
+                      <button type="button" onClick={() => editAnnouncement(a)} className="font-semibold text-blue-700 dark:text-blue-300">Edit</button>
                       <button type="button" onClick={() => deleteAnnouncement(a.id)} className="font-semibold text-rose-600">Delete</button>
                     </span>
                   </div>

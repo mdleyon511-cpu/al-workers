@@ -31,7 +31,7 @@ type DashboardTransaction = {
   created_at: string;
 };
 
-type AnnouncementPreview = {
+type AnnouncementPreview = { title?: string | null;
   id: string;
   message: string;
   created_at: string;
@@ -166,7 +166,7 @@ export default function Dashboard() {
             .order('created_at', { ascending: false })
             .limit(40),
           supabase.from('announcements')
-            .select('id, message, created_at')
+            .select('id, title, message, created_at')
             .order('created_at', { ascending: false })
             .limit(1),
           supabase.from('tasks')
@@ -326,8 +326,9 @@ export default function Dashboard() {
 
   const announcementText = String(announcement?.message || '').trim();
   const announcementLines = announcementText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const announcementHasHeading = announcementLines.length > 1;
-  const announcementTitle = announcementHasHeading ? announcementLines[0] : t('dashboardLatestAnnouncement');
+  const ownTitle = String(announcement?.title || '').trim();
+  const announcementHasHeading = !ownTitle && announcementLines.length > 1;
+  const announcementTitle = ownTitle || (announcementHasHeading ? announcementLines[0] : t('dashboardLatestAnnouncement'));
   const announcementSummary = announcementHasHeading ? announcementLines.slice(1).join(' ') : announcementText;
   const announcementDate = announcement
     ? new Date(announcement.created_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -393,7 +394,7 @@ export default function Dashboard() {
               <p className="al-page-eyebrow">{t('dashboardLatestAnnouncement')}</p>
               <span className="text-xs text-[var(--al-muted)]">{announcementDate}</span>
             </div>
-            <h2 className="mt-2 text-base font-extrabold">{announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
+            <h2 className="mt-2 text-base font-extrabold">{ownTitle || announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]"><AutoTranslate text={announcementSummary.slice(0, 220)} />{announcementSummary.length > 220 ? '…' : ''}</p>
             <Link href="/announcements" className="mt-4 inline-flex text-xs font-bold text-blue-600 dark:text-blue-400">{t('announcementViewAll')} →</Link>
           </section>
@@ -634,7 +635,7 @@ export default function Dashboard() {
             </div>
             {announcement ? (
               <>
-                <h2 className="mt-3 text-lg font-extrabold leading-snug">{announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
+                <h2 className="mt-3 text-lg font-extrabold leading-snug">{ownTitle || announcementHasHeading ? <AutoTranslate text={announcementTitle} /> : announcementTitle}</h2>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--al-muted)]"><AutoTranslate text={announcementSummary.slice(0, 220)} />{announcementSummary.length > 220 ? '…' : ''}</p>
               </>
             ) : (
