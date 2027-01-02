@@ -181,3 +181,43 @@ export async function sendNewDepositTelegramAlert(deposit: PaymentAlert): Promis
     console.warn('[telegram] Deposit alert failed or timed out; verification was unaffected.');
   }
 }
+
+type ContestWinner = { rank: number; username: string; amount: number; label?: string };
+
+/** Winners post. Usernames are masked to 2 characters. One attempt, never retried. */
+export async function sendContestWinnersTelegramAlert(title: string, winners: ContestWinner[]): Promise<void> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const channelId = process.env.TELEGRAM_CHANNEL_ID?.trim();
+  if (!botToken || !channelId) {
+    console.warn('[telegram] Missing Telegram server environment variables; skipping winners post.');
+    return;
+  }
+
+  const medals = ['🥇 1st', '🥈 2nd', '🥉 3rd'];
+  const message = [
+    '🏆 WEEKLY CONTEST WINNERS — AL WORKERS',
+    '',
+    cleanText(title),
+    '',
+    ...winners.map((winner) => {
+      const prize = [Number(winner.amount) > 0 ? '$' + Number(winner.amount).toFixed(2) + ' USDT' : '', cleanText(winner.label || '')]
+        .filter(Boolean).join(' + ');
+      return medals[winner.rank - 1] + ': ' + Array.from(winner.username).slice(0, 2).join('') + '***' + (prize ? ' — ' + prize : '');
+    }),
+    '',
+    '🔗 https://al-workers.online'
+  ].join('\n');
+
+  try {
+    const response = await fetch('https://api.telegram.org/bot' + botToken + '/sendMessage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: channelId, text: message, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+      cache: 'no-store'
+    });
+    if (!response.ok) console.warn('[telegram] Winners post was not accepted (HTTP ' + response.status + ').');
+  } catch {
+    console.warn('[telegram] Winners post failed or timed out; prizes were unaffected.');
+  }
+}

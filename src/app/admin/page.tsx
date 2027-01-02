@@ -1,5 +1,6 @@
 'use client';
 
+import AdminContests from '@/components/AdminContests';
 import AdminReferralSettings from '@/components/AdminReferralSettings';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -11,7 +12,7 @@ import { DEFAULT_PAYMENT_CONFIG, loadPaymentConfig, type PaymentConfig } from '@
 import ProofReview from '@/components/ProofReview';
 import { DEFAULT_TASK_CATEGORY_IDS, TASK_CATEGORY_LABEL_KEYS, loadTaskCategoryIds } from '@/lib/task-categories';
 
-type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'tasks' | 'support' | 'announcements' | 'reports' | 'referrals' | 'audit' | 'rules' | 'payments' | 'platform';
+type Tab = 'overview' | 'withdrawals' | 'funds' | 'users' | 'tasks' | 'support' | 'announcements' | 'reports' | 'referrals' | 'audit' | 'rules' | 'payments' | 'platform' | 'contests';
 
 const ALL_TABS: { id: Tab; label: string; perm: string }[] = [
   { id: 'overview', label: '📊 Overview', perm: 'overview' },
@@ -23,6 +24,7 @@ const ALL_TABS: { id: Tab; label: string; perm: string }[] = [
   { id: 'announcements', label: '📢 Announcement', perm: 'announcements' },
   { id: 'reports', label: '🚩 Reports', perm: 'reports' },
   { id: 'referrals', label: '🎁 Referrals', perm: 'referrals' },
+  { id: 'contests', label: '🏆 Contests', perm: 'contests' },
   { id: 'audit', label: '🛡️ Audit Logs', perm: 'audit_logs' },
   { id: 'rules', label: '📖 Rules', perm: 'rules' },
   { id: 'payments', label: '💳 Payment Config', perm: 'payment_config' },
@@ -34,7 +36,7 @@ const PERMS = ['withdrawals', 'add_fund', 'tasks', 'users', 'support', 'announce
 const TAB_GROUPS: { label: string; tabs: Tab[] }[] = [
   { label: 'CONTROL CENTER', tabs: ['overview', 'users'] },
   { label: 'FINANCE', tabs: ['withdrawals', 'funds', 'payments'] },
-  { label: 'MARKETPLACE', tabs: ['tasks', 'referrals', 'reports'] },
+  { label: 'MARKETPLACE', tabs: ['tasks', 'referrals', 'contests', 'reports'] },
   { label: 'COMMUNICATION', tabs: ['support', 'announcements'] },
   { label: 'SECURITY & SETTINGS', tabs: ['audit', 'rules', 'platform'] }
 ];
@@ -52,7 +54,7 @@ const TAB_DESCRIPTIONS: Record<Tab, string> = {
   audit: 'Review the latest administrative actions and recorded changes.',
   rules: 'Update the platform rules shown to users.',
   payments: 'Manage supported payment methods, recipient numbers and conversion settings.',
-  platform: 'Choose which task categories are available across the marketplace.'
+  platform: 'Choose which task categories are available across the marketplace.', contests: 'Contest pools, prizes and winner announcements'
 };
 
 export default function Admin() {
@@ -1106,6 +1108,8 @@ export default function Admin() {
           <ProofReview tasks={adminTasks} subs={adminSubmissions} onChanged={load} adminMode />
         </section>
       )}
+
+      {tab === 'contests' && me?.isSuper && <AdminContests />}
 
       {tab === 'referrals' && (
         <section className="space-y-3">

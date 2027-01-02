@@ -114,6 +114,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
     { href: '/add-fund', label: t('addFund'), icon: icons.addfund },
     { href: '/profile', label: t('profile'), icon: icons.profile },
     { href: '/referral', label: t('referral'), icon: icons.referral },
+    { href: '/leaderboard', label: '🏆 Leaderboard', icon: icons.referral },
     { href: '/support', label: t('support'), icon: icons.support },
     { href: '/announcements', label: t('announcement'), icon: icons.announcement },
     { href: '/rules', label: t('rules'), icon: icons.rules }
