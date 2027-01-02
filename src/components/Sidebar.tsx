@@ -175,7 +175,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       {open && (
         <button
           type="button"
-          aria-label={t('sidebarCloseNavigation')}
+          <button type="button" onClick={onClose} aria-label={t('sidebarCloseNavigation')} className="al-icon-button ml-auto lg:hidden">
           className="al-sidebar-backdrop fixed inset-0 z-40 cursor-default bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
         />
@@ -192,7 +192,7 @@ aria-label={open ? t('sidebarMobileNavigation') : undefined}
           <img src="/logo.png" alt="AL Workers" className="h-10 w-10 rounded-xl object-cover shadow-sm" />
           <div className="min-w-0">
             <span className="al-sidebar-brand-name">AL Workers</span>
->{t('sidebarMarketplaceTagline')}</span>
+            <span className="al-sidebar-brand-caption">{t('sidebarMarketplaceTagline')}</span>
           </div>
 aria-label={t('sidebarCloseNavigation')}
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
