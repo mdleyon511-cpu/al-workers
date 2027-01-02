@@ -50,66 +50,110 @@ export default function AdminContests() {
     }, 'Prizes awarded and announced.');
   }
 
+  const local = (value: string) => {
+    const date = new Date(value.slice(0, 16) + 'Z');
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  };
+  const status = (pool: Pool) => pool.awarded_at ? 'AWARDED' : new Date(pool.ends_at).getTime() <= Date.now() ? 'ENDED'
+    : !pool.is_active ? 'PAUSED' : new Date(pool.starts_at).getTime() > Date.now() ? 'UPCOMING' : 'LIVE';
+  const BADGE: Record<string, string> = {
+    LIVE: 'bg-emerald-500/15 text-emerald-500', UPCOMING: 'bg-cyan-500/15 text-cyan-500', PAUSED: 'bg-amber-500/15 text-amber-500',
+    ENDED: 'bg-rose-500/15 text-rose-500', AWARDED: 'bg-violet-500/15 text-violet-500', OFF: 'bg-slate-500/15 text-slate-500',
+  };
+  const badge = (name: string) => <span className={'rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wider ' + BADGE[name]}>{name}</span>;
+  const utc = (value: string) => new Date(value).toISOString().slice(0, 16).replace('T', ' ');
+
   const field = (key: string, value: any) => setForm((old: any) => ({ ...old, [key]: value }));
 
   return (
-    <div className="space-y-4">
-      <div className="al-card flex flex-wrap items-center gap-3 p-4">
-        <strong>Public leaderboard: {data?.enabled ? 'ON' : 'OFF'}</strong>
-        <button type="button" disabled={!data || busy} className="al-control al-control-primary"
-          onClick={() => run(() => createClient().rpc('admin_set_leaderboard', { p_on: !data?.enabled }), 'Updated.')}>
-          Turn {data?.enabled ? 'OFF' : 'ON'}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-[#0b1736] to-slate-900 p-5 text-white">
+        <div>
+          <p className="flex items-center gap-3 text-lg font-extrabold">Public Leaderboard {data && badge(data.enabled ? 'LIVE' : 'OFF')}</p>
+          <a href="/leaderboard" target="_blank" className="text-xs font-bold text-cyan-300 underline">Open public page</a>
+        </div>
+        <button type="button" role="switch" aria-checked={Boolean(data?.enabled)} aria-label="Public leaderboard" disabled={!data || busy}
+          onClick={() => run(() => createClient().rpc('admin_set_leaderboard', { p_on: !data?.enabled }), 'Updated.')}
+          className={'relative h-8 w-14 shrink-0 rounded-full transition ' + (data?.enabled ? 'bg-cyan-400' : 'bg-slate-600')}>
+          <span className={'absolute top-1 h-6 w-6 rounded-full bg-white transition-all ' + (data?.enabled ? 'left-7' : 'left-1')} />
         </button>
-        <p aria-live="polite" className="text-sm text-[var(--al-muted)]">{message}</p>
       </div>
+      {message && <p aria-live="polite" className="al-card px-4 py-3 text-sm font-bold">{message}</p>}
 
-      <div className="al-card grid gap-3 p-4 sm:grid-cols-2">
-        <h3 className="font-extrabold sm:col-span-2">{form.id ? 'Edit pool' : 'Create pool'}</h3>
-        <select aria-label="Pool type" className="al-field" value={form.pool_type} onChange={(e) => field('pool_type', e.target.value)}>
-          <option value="workers">Top Workers</option><option value="depositors">Top Depositors</option><option value="referrers">Top Referrers</option>
-        </select>
-        <input aria-label="Title" placeholder="Title" maxLength={80} className="al-field" value={form.title} onChange={(e) => field('title', e.target.value)} />
-        <input aria-label="Description" placeholder="Description" maxLength={300} className="al-field sm:col-span-2" value={form.description} onChange={(e) => field('description', e.target.value)} />
-        {(['starts_at', 'ends_at'] as const).map((key) => (
-          <label key={key} className="text-xs font-bold">{key === 'starts_at' ? 'Start (UTC)' : 'End (UTC)'}
-            <input type="datetime-local" className="al-field mt-1" value={form[key].slice(0, 16)} onChange={(e) => field(key, e.target.value + 'Z')} />
+      <div className="al-card space-y-4 p-4 sm:p-6">
+        <h3 className="text-lg font-extrabold">{form.id ? 'Edit pool' : 'Create pool'}</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-xs font-bold">Pool type
+            <select className="al-field mt-1 min-h-11" value={form.pool_type} onChange={(e) => field('pool_type', e.target.value)}>
+              <option value="workers">Top Workers</option><option value="depositors">Top Depositors</option><option value="referrers">Top Referrers</option>
+            </select>
           </label>
-        ))}
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex gap-2 sm:col-span-2">
-            <input type="number" min="0" max="1000" step="0.01" aria-label={'Prize ' + (i + 1)} className="al-field !w-28" value={form.prizes[i]}
-              onChange={(e) => field('prizes', form.prizes.map((v: any, n: number) => (n === i ? e.target.value : v)))} />
-            <input aria-label={'Label ' + (i + 1)} placeholder={'#' + (i + 1) + ' USDT prize; optional extra label'} maxLength={60} className="al-field" value={form.labels[i]}
-              onChange={(e) => field('labels', form.labels.map((v: string, n: number) => (n === i ? e.target.value : v)))} />
+          <label className="text-xs font-bold">Title
+            <input placeholder="Weekly Top Referrers Contest" maxLength={80} className="al-field mt-1 min-h-11" value={form.title} onChange={(e) => field('title', e.target.value)} />
+          </label>
+        </div>
+        <label className="block text-xs font-bold">Description
+          <textarea rows={5} maxLength={300} placeholder="Tell users how to win: what counts, and what the prizes are." className="al-field mt-1 text-sm leading-6" value={form.description} onChange={(e) => field('description', e.target.value)} />
+          <span className="block text-right font-normal text-[var(--al-muted)]">{form.description.length}/300</span>
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(['starts_at', 'ends_at'] as const).map((key) => (
+            <label key={key} className="text-xs font-bold">{key === 'starts_at' ? 'Start (UTC)' : 'End (UTC)'}
+              <input type="datetime-local" className="al-field mt-1 min-h-11" value={form[key].slice(0, 16)} onChange={(e) => field(key, e.target.value + 'Z')} />
+              <span className="mt-1 block font-normal text-[var(--al-muted)]">Your local time: {local(form[key])}</span>
+            </label>
+          ))}
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-xs font-bold">Prizes</legend>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="grid grid-cols-[3rem_6.5rem_1fr] items-center gap-2">
+              <span className="rounded-xl bg-cyan-500/15 py-2.5 text-center text-sm font-extrabold">#{i + 1}</span>
+              <input type="number" min="0" max="1000" step="0.01" aria-label={'USDT prize ' + (i + 1)} className="al-field min-h-11" value={form.prizes[i]}
+                onChange={(e) => field('prizes', form.prizes.map((v: any, n: number) => (n === i ? e.target.value : v)))} />
+              <input aria-label={'Label ' + (i + 1)} placeholder="Optional label" maxLength={60} className="al-field min-h-11 min-w-0" value={form.labels[i]}
+                onChange={(e) => field('labels', form.labels.map((v: string, n: number) => (n === i ? e.target.value : v)))} />
+            </div>
+          ))}
+        </fieldset>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--al-border)] pt-4">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-bold">
+            <input type="checkbox" role="switch" className="peer sr-only" checked={form.is_active} onChange={(e) => field('is_active', e.target.checked)} />
+            <span className="relative h-7 w-12 rounded-full bg-slate-500 transition after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:bg-cyan-500 peer-checked:after:left-6 peer-focus-visible:ring-2" />
+            Active
+          </label>
+          <div className="flex gap-2">
+            <button type="button" className="al-control" onClick={() => setForm(blank())}>Clear</button>
+            <button type="button" disabled={busy} className="al-control al-control-primary"
+              onClick={async () => { if (await save({ ...form, starts_at: form.starts_at.slice(0, 16) + 'Z', ends_at: form.ends_at.slice(0, 16) + 'Z' })) setForm(blank()); }}>Save pool</button>
           </div>
-        ))}
-        <label className="text-sm font-bold"><input type="checkbox" checked={form.is_active} onChange={(e) => field('is_active', e.target.checked)} /> Active</label>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="al-control" onClick={() => setForm(blank())}>Clear</button>
-          <button type="button" disabled={busy} className="al-control al-control-primary"
-            onClick={async () => { if (await save({ ...form, starts_at: form.starts_at.slice(0, 16) + 'Z', ends_at: form.ends_at.slice(0, 16) + 'Z' })) setForm(blank()); }}>Save pool</button>
         </div>
       </div>
 
       {data?.pools.map((pool) => {
-        const ended = new Date(pool.ends_at).getTime() <= Date.now();
+        const state = status(pool);
         const rows = pool.awarded_at ? pool.winners : pool.top;
         return (
-          <div key={pool.id} className="al-card p-4">
-            <p className="font-extrabold">{pool.title} <span className="text-xs text-[var(--al-muted)]">{pool.pool_type} · {pool.awarded_at ? 'AWARDED (locked)' : ended ? 'Ended' : pool.is_active ? 'Active' : 'Paused'} · ends {toInput(pool.ends_at).replace('T', ' ')} UTC</span></p>
-            <ol className="mt-2 text-sm">
-              {rows.map((w: any) => <li key={w.rank}>#{w.rank} {w.masked} — {pool.awarded_at ? '$' + w.amount : 'score ' + w.score}</li>)}
-              {rows.length === 0 && <li className="text-[var(--al-muted)]">No eligible users yet.</li>}
-            </ol>
+          <article key={pool.id} className="al-card space-y-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-extrabold">{pool.title}</h4>{badge(state)}
+            </div>
+            <p className="text-xs text-[var(--al-muted)]">Top {pool.pool_type} · {utc(pool.starts_at)} → {utc(pool.ends_at)} UTC{pool.awarded_at ? '' : ' · ' + pool.participants + ' eligible'}</p>
+            <p className="text-xs font-bold">{[0, 1, 2].map((i) => '#' + (i + 1) + ' $' + Number(pool.prizes[i]).toFixed(2)).join('  ·  ')}</p>
+            {rows.length > 0 && (
+              <ol className="space-y-1 text-sm">
+                {rows.map((w: any) => <li key={w.rank} className="flex justify-between"><span>#{w.rank} {w.masked}</span><span className="font-bold">{pool.awarded_at ? '$' + w.amount : w.score}</span></li>)}
+              </ol>
+            )}
             {!pool.awarded_at && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="al-control" onClick={() => setForm({ ...pool, starts_at: new Date(pool.starts_at).toISOString(), ends_at: new Date(pool.ends_at).toISOString(), prizes: pool.prizes.map(String) })}>Edit</button>
-                <button type="button" disabled={busy} className="al-control" onClick={() => save({ ...pool, is_active: !pool.is_active })}>{pool.is_active ? 'Pause' : 'Activate'}</button>
-                {!ended && <button type="button" disabled={busy} className="al-control" onClick={() => window.confirm('End this round now?') && save({ ...pool, ends_at: new Date().toISOString() })}>End now</button>}
-                {ended && <button type="button" disabled={busy || rows.length === 0} className="al-control al-control-primary" onClick={() => award(pool)}>Award Prizes &amp; Announce</button>}
+              <div className="flex flex-wrap gap-2 border-t border-[var(--al-border)] pt-3">
+                <button type="button" className="al-control" onClick={() => { setForm({ ...pool, starts_at: new Date(pool.starts_at).toISOString(), ends_at: new Date(pool.ends_at).toISOString(), prizes: pool.prizes.map(String) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button>
+                <button type="button" disabled={busy} className="al-control" onClick={() => save({ ...pool, is_active: !pool.is_active })}>{pool.is_active ? 'Pause' : 'Resume'}</button>
+                {(state === 'LIVE' || state === 'PAUSED') && <button type="button" disabled={busy} className="al-control" onClick={() => window.confirm('End this round now?') && save({ ...pool, ends_at: new Date().toISOString() })}>End now</button>}
+                {state === 'ENDED' && <button type="button" disabled={busy || rows.length === 0} className="al-control al-control-primary" onClick={() => award(pool)}>Award Prizes &amp; Announce</button>}
               </div>
             )}
-          </div>
+          </article>
         );
       })}
     </div>

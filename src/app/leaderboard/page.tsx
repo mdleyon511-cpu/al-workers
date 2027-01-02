@@ -4,19 +4,41 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
 type Pool = {
-  id: string; type: 'workers' | 'depositors' | 'referrers'; title: string; description: string; ends_at: string;
+  id: string; type: 'workers' | 'depositors' | 'referrers'; title: string; description: string; starts_at: string; ends_at: string;
   prizes: number[]; labels: string[]; top: { rank: number; user: string; score: number }[];
 };
 
 const UNIT = { workers: 'approved tasks', depositors: 'USDT deposited', referrers: 'valid referrals' };
 const MEDALS = ['🥇', '🥈', '🥉'];
-const GLASS = 'rounded-3xl border border-cyan-400/20 bg-slate-950/90 text-white shadow-xl backdrop-blur';
+const GLASS = 'rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-950 via-[#0b1736] to-slate-900 text-white shadow-xl';
+const TYPE = { workers: 'Top Workers', depositors: 'Top Depositors', referrers: 'Top Referrers' };
+const EMPTY = {
+  workers: 'No ranked participants yet — get 1 task approved to take #1!',
+  depositors: 'No ranked participants yet — make a verified deposit to take #1!',
+  referrers: 'No ranked participants yet — invite a friend who completes 1 approved task to take #1!',
+};
+const ACCENT = [
+  'border-amber-400/60 from-amber-400/20',
+  'border-slate-300/50 from-slate-300/15',
+  'border-orange-500/50 from-orange-500/15',
+];
 
-function countdown(end: string, now: number) {
-  const s = Math.floor((new Date(end).getTime() - now) / 1000);
-  if (s <= 0) return 'Round ended — results under review';
-  return Math.floor(s / 86400) + 'd ' + Math.floor((s % 86400) / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm ' + (s % 60) + 's';
+function Countdown({ target, now }: { target: string; now: number }) {
+  const s = Math.max(0, Math.floor((new Date(target).getTime() - now) / 1000));
+  const parts = [['Days', Math.floor(s / 86400)], ['Hours', Math.floor((s % 86400) / 3600)], ['Mins', Math.floor((s % 3600) / 60)], ['Secs', s % 60]] as const;
+  return (
+    <div className="grid max-w-sm grid-cols-4 gap-2" role="timer">
+      {parts.map(([label, value]) => (
+        <div key={label} className="rounded-2xl border border-cyan-400/25 bg-cyan-400/10 py-2.5 text-center">
+          <p className="font-mono text-2xl font-extrabold tabular-nums text-cyan-300">{String(value).padStart(2, '0')}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+        </div>
+      ))}
+    </div>
+  );
 }
+
+const prizeText = (pool: Pool, i: number) => (Number(pool.prizes[i]) > 0 ? '$' + Number(pool.prizes[i]).toFixed(2) + ' USDT' : pool.labels[i] || '');
 
 export default function LeaderboardPage() {
   const [data, setData] = useState<{ enabled: boolean; pools: Pool[] } | null>(null);
@@ -26,17 +48,20 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     let active = true;
-    createClient().rpc('get_public_leaderboard').then(({ data: result, error }) => {
+    const load = async () => {
+      const { data: result, error } = await createClient().rpc('get_public_leaderboard');
       if (!active) return;
-      if (error) setFailed(true);
-      else setData(result);
-    });
+      setFailed(Boolean(error));
+      if (!error) setData(result);
+    };
+    load();
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => { active = false; window.clearInterval(timer); };
+    const refresh = window.setInterval(load, 30000);
+    window.addEventListener('focus', load);
+    return () => { active = false; window.clearInterval(timer); window.clearInterval(refresh); window.removeEventListener('focus', load); };
   }, []);
 
-  if (failed) return <div className={GLASS + ' p-8 text-center'}>Could not load the leaderboard. Please refresh.</div>;
-  if (!data) return <div className={GLASS + ' animate-pulse p-8 text-center'}>Loading leaderboard…</div>;
+  if (!data) return <div className={GLASS + ' p-8 text-center ' + (failed ? '' : 'animate-pulse')}>{failed ? 'Could not load the leaderboard. Please refresh.' : 'Loading leaderboard…'}</div>;
 
   const pool = data.pools.find((p) => p.id === selected) || data.pools[0];
   if (!data.enabled || !pool) {
@@ -48,39 +73,61 @@ export default function LeaderboardPage() {
     );
   }
 
+  const upcoming = new Date(pool.starts_at).getTime() > now;
+  const ended = new Date(pool.ends_at).getTime() <= now;
+
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {data.pools.map((p) => (
-          <button key={p.id} type="button" onClick={() => setSelected(p.id)} aria-pressed={p.id === pool.id}
-            className={'shrink-0 rounded-full border px-4 py-2 text-sm font-bold ' + (p.id === pool.id ? 'border-cyan-400 bg-cyan-400 text-slate-950' : 'border-[var(--al-border)]')}>
-            {p.title}
-          </button>
-        ))}
-      </div>
-      <section className={GLASS + ' p-5 sm:p-7'}>
-        <h1 className="text-2xl font-extrabold">{pool.title}</h1>
-        <p className="mt-1 text-sm text-slate-300">{pool.description}</p>
-        <p className="mt-3 font-mono text-sm font-bold text-cyan-300">⏳ {countdown(pool.ends_at, now)} <span className="text-slate-400">(UTC round)</span></p>
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          {MEDALS.map((medal, i) => (
-            <div key={medal} className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center">
-              <p className="text-2xl">{medal}</p>
-              {Number(pool.prizes[i]) > 0 && <p className="mt-1 text-sm font-extrabold">${Number(pool.prizes[i]).toFixed(2)} USDT</p>}
-              {pool.labels[i] && <p className="text-xs text-cyan-200">{pool.labels[i]}</p>}
-            </div>
+      {data.pools.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {data.pools.map((p) => (
+            <button key={p.id} type="button" onClick={() => setSelected(p.id)} aria-pressed={p.id === pool.id}
+              className={'shrink-0 rounded-full border px-4 py-2 text-sm font-bold ' + (p.id === pool.id ? 'border-cyan-400 bg-cyan-400 text-slate-950' : 'border-[var(--al-border)]')}>
+              {p.title}
+            </button>
           ))}
         </div>
-      </section>
-      <section className="space-y-2">
-        {pool.top.length === 0 && <div className="al-card p-8 text-center text-sm text-[var(--al-muted)]">No scores yet. Be the first!</div>}
-        {pool.top.map((row) => (
-          <div key={row.rank} className="al-card flex items-center gap-3 px-4 py-3">
-            <span className="w-8 text-center font-extrabold">{MEDALS[row.rank - 1] || row.rank}</span>
-            <span className="flex-1 truncate text-sm font-bold">{row.user}</span>
-            <span className="text-right text-sm font-extrabold tabular-nums">{Number(row.score)} <span className="text-[10px] text-[var(--al-muted)]">{UNIT[pool.type]}</span></span>
-          </div>
-        ))}
+      )}
+
+      <header className={GLASS + ' p-5 sm:p-7'}>
+        <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">{TYPE[pool.type]}</span>
+        <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">{pool.title}</h1>
+        <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-300">{pool.description}</p>
+        <p className="mb-2 mt-5 text-xs font-bold text-slate-400">{ended ? 'Round ended — results under review' : upcoming ? 'Starts in' : 'Ends in'}</p>
+        {!ended && <Countdown target={upcoming ? pool.starts_at : pool.ends_at} now={now} />}
+        <p className="mt-3 text-[11px] text-slate-400">{new Date(pool.starts_at).toLocaleString()} → {new Date(pool.ends_at).toLocaleString()} (your time)</p>
+      </header>
+
+      <div className="grid gap-2 sm:grid-cols-3">
+        {MEDALS.map((medal, i) => {
+          const leader = pool.top[i];
+          return (
+            <div key={medal} className={'rounded-3xl border bg-gradient-to-b to-slate-950 bg-slate-950 p-4 text-center text-white ' + ACCENT[i]}>
+              <p className="text-3xl">{medal}</p>
+              <p className="mt-1 text-lg font-extrabold">{prizeText(pool, i) || '—'}</p>
+              {Number(pool.prizes[i]) > 0 && pool.labels[i] && <p className="text-xs text-cyan-200">{pool.labels[i]}</p>}
+              <p className="mt-3 border-t border-white/10 pt-2 text-sm font-bold">{leader ? leader.user : 'Open spot'}</p>
+              <p className="text-[11px] text-slate-400">{leader ? Number(leader.score) + ' ' + UNIT[pool.type] : 'Could be you'}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <section className={GLASS + ' p-3 sm:p-4'}>
+        <h2 className="px-1 pb-3 text-base font-extrabold">Top 10 Rankings</h2>
+        {pool.top.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-300">{upcoming ? 'The round has not started yet. Come back when the countdown ends!' : EMPTY[pool.type]}</p>}
+        <ol className="space-y-2">
+          {pool.top.map((row) => (
+            <li key={row.rank} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-sm font-extrabold">{MEDALS[row.rank - 1] || row.rank}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-extrabold">{row.user}</span>
+                <span className="block text-[11px] tabular-nums text-slate-400">{Number(row.score)} {UNIT[pool.type]}</span>
+              </span>
+              {row.rank <= 3 && prizeText(pool, row.rank - 1) && <span className="shrink-0 rounded-full bg-cyan-400/15 px-2.5 py-1 text-[11px] font-extrabold text-cyan-300">{prizeText(pool, row.rank - 1)}</span>}
+            </li>
+          ))}
+        </ol>
       </section>
     </div>
   );
