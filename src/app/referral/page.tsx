@@ -8,11 +8,10 @@ import { ensureProfile } from '@/lib/profile';
 
 type ReferralProfile = { id: string; referral_code: string };
 type ReferredUser = { username: string; created_at: string };
-type ReferralBonusTransaction = { amount: number | string; created_at: string };
+type Earning = { id: string; source_type: 'task' | 'deposit'; source_label: string; masked_user: string; source_amount: number | string; amount: number | string; status: string; created_at: string };
 type IconName = 'gift' | 'share' | 'users' | 'coins' | 'user-plus' | 'wallet' | 'shield' | 'calendar' | 'check' | 'copy' | 'sparkles' | 'info';
 
-const REFERRAL_BONUS_PER_SIGNUP = 0.1;
-const REFERRAL_SIGNUP_URL = 'https://al-workers.vercel.app/signup?ref=';
+const REFERRAL_SIGNUP_URL = 'https://al-workers.online/signup?ref=';
 
 function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: string }) {
   const common = {
@@ -49,7 +48,9 @@ function formatJoinDate(value: string, language: string) {
 export default function Referral() {
   const [profile, setProfile] = useState<ReferralProfile | null>(null);
   const [referred, setReferred] = useState<ReferredUser[]>([]);
-  const [bonuses, setBonuses] = useState<ReferralBonusTransaction[]>([]);
+  const [earnings, setEarnings] = useState<Earning[]>([]);
+  const [rates, setRates] = useState({ task: '3', deposit: '5', cap: '5' });
+  const [codeCopied, setCodeCopied] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [error, setError] = useState('');
@@ -64,14 +65,17 @@ export default function Referral() {
         const p = await ensureProfile(supabase, user);
         if (!p) throw new Error('Profile could not be loaded. Run supabase/migration-3-fix.sql in the Supabase SQL Editor, then refresh.');
         setProfile(p as ReferralProfile);
-        const [refs, tx] = await Promise.all([
+        const [refs, history, config] = await Promise.all([
           supabase.rpc('get_my_referrals'),
-          supabase.from('transactions').select('amount, created_at').eq('user', p.id).eq('type', 'referral_bonus')
+          supabase.rpc('get_my_referral_earnings'),
+          supabase.from('settings').select('key, value').in('key', ['referral_task_percent', 'referral_deposit_percent', 'referral_deposit_cap'])
         ]);
         if (refs.error) throw refs.error;
-        if (tx.error) throw tx.error;
+        if (history.error) throw history.error;
         setReferred((refs.data || []) as ReferredUser[]);
-        setBonuses((tx.data || []) as ReferralBonusTransaction[]);
+        setEarnings((history.data || []) as Earning[]);
+        const value = (key: string, fallback: string) => config.data?.find((row) => row.key === key)?.value || fallback;
+        setRates({ task: value('referral_task_percent', '3'), deposit: value('referral_deposit_percent', '5'), cap: value('referral_deposit_cap', '5') });
       } catch (e: unknown) {
         console.error('[referral]', e);
         setError(e instanceof Error ? e.message : 'Something went wrong');
@@ -80,7 +84,22 @@ export default function Referral() {
   }, []);
 
   const link = profile?.referral_code ? REFERRAL_SIGNUP_URL + encodeURIComponent(profile.referral_code) : '';
-  const totalBonus = bonuses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const sumOf = (items: Earning[]) => items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const totalBonus = sumOf(earnings);
+  const taskTotal = sumOf(earnings.filter((item) => item.source_type === 'task'));
+  const depositTotal = sumOf(earnings.filter((item) => item.source_type === 'deposit'));
+  const tr = (key: string) => t(key).replace('{task}', rates.task).replace('{deposit}', rates.deposit).replace('{cap}', rates.cap);
+  const money = (value: number | string) => '$' + Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+
+  async function copyCode() {
+    try {
+      await writeClipboard(profile?.referral_code || '');
+      setCodeCopied(true);
+      window.setTimeout(() => setCodeCopied(false), 1800);
+    } catch {
+      setCopyFailed(true);
+    }
+  }
 
   async function writeClipboard(text: string) {
     if (navigator.clipboard?.writeText) {
@@ -140,15 +159,15 @@ export default function Referral() {
 
   if (!profile) return <SkeletonPage />;
 
-  const formattedTotal = totalBonus.toFixed(2);
+  const formattedTotal = money(totalBonus).slice(1);
   const numberLocale = lang === 'bn' ? 'bn-BD' : 'en-US';
   const steps: { icon: IconName; title: string; description: string; tone: string }[] = [
     { icon: 'share', title: t('referralStepOneTitle'), description: t('referralStepOneDescription'), tone: 'cyan' },
-    { icon: 'user-plus', title: t('referralStepTwoTitle'), description: t('referralStepTwoDescription'), tone: 'violet' },
-    { icon: 'wallet', title: t('referralStepThreeTitle'), description: t('referralStepThreeDescription'), tone: 'emerald' },
+    { icon: 'user-plus', title: t('referralStepTwoTitle'), description: tr('referralStepTwoDescription'), tone: 'violet' },
+    { icon: 'wallet', title: tr('referralStepThreeTitle'), description: tr('referralStepThreeDescription'), tone: 'emerald' },
   ];
   const rules: { icon: IconName; title: string; description: string; tone: string }[] = [
-    { icon: 'gift', title: t('referralRuleOneTitle'), description: t('referralRuleOneDescription'), tone: 'emerald' },
+    { icon: 'gift', title: t('referralRuleOneTitle'), description: tr('referralRuleOneDescription'), tone: 'emerald' },
     { icon: 'users', title: t('referralRuleTwoTitle'), description: t('referralRuleTwoDescription'), tone: 'blue' },
     { icon: 'shield', title: t('referralRuleThreeTitle'), description: t('referralRuleThreeDescription'), tone: 'rose' },
   ];
@@ -161,13 +180,15 @@ export default function Referral() {
             <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.2em] text-cyan-100/90">
               <Icon name="gift" className="h-4 w-4" />{t('referralProgramEyebrow')}
             </div>
-            <h1 className="mt-3 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl">{t('referralProgramTitle')}</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100/85 sm:text-base">{t('referralProgramDescription')}</p>
+            <h1 className="mt-3 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl">{tr('referralProgramTitle')}</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100/85 sm:text-base">{tr('referralProgramDescription')}</p>
 
             <div className="mt-6 rounded-2xl border border-white/15 bg-slate-950/25 p-3.5 shadow-inner backdrop-blur-xl sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="referral-link" className="text-xs font-bold uppercase tracking-wide text-cyan-100/90">{t('referralLinkLabel')}</label>
-                <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-blue-100">{profile.referral_code}</span>
+                <button type="button" onClick={copyCode} aria-label={t('refCopyCode')} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-blue-100 hover:bg-white/20">
+                  {profile.referral_code}<Icon name={codeCopied ? 'check' : 'copy'} className="h-3 w-3" />
+                </button>
               </div>
               <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                 <input id="referral-link" aria-label={t('referralLinkLabel')} readOnly value={link}
@@ -180,7 +201,7 @@ export default function Referral() {
               </div>
               <div className="mt-2 flex min-h-5 flex-wrap items-center justify-between gap-2">
                 <p aria-live="polite" className="text-[11px] text-blue-100/75">
-                  {copyFailed ? t('copyFailed') : copied ? t('referralCopiedFeedback') : t('referralBonusPerSignup')}
+                  {copyFailed ? t('copyFailed') : copied ? t('referralCopiedFeedback') : tr('referralBonusPerSignup')}
                 </p>
                 <button type="button" onClick={shareReferralLink}
                   className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-cyan-200/30 bg-cyan-300/10 px-3 py-1.5 text-xs font-bold text-cyan-50 transition hover:border-cyan-100/60 hover:bg-cyan-300/20">
@@ -189,13 +210,18 @@ export default function Referral() {
               </div>
             </div>
 
+            <ul className="mt-4 space-y-1.5 text-sm font-bold text-cyan-50">
+              <li>✓ {tr('refEarnTask')}</li>
+              <li>✓ {tr('refEarnDeposit')}</li>
+            </ul>
+
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="al-glass-stat rounded-2xl p-3.5 sm:p-4" data-tone="cyan">
                 <div className="flex items-center gap-2 text-cyan-100"><Icon name="users" className="h-4 w-4" /><span className="text-[10px] font-extrabold uppercase tracking-wide sm:text-[11px]">{t('referralInvitedFriends')}</span></div>
                 <p className="mt-2 text-2xl font-black tabular-nums sm:text-3xl">{referred.length.toLocaleString(numberLocale)}</p>
               </div>
               <div className="al-glass-stat rounded-2xl p-3.5 sm:p-4" data-tone="violet">
-                <div className="flex items-center gap-2 text-violet-100"><Icon name="coins" className="h-4 w-4" /><span className="text-[10px] font-extrabold uppercase tracking-wide sm:text-[11px]">{t('referralTotalEarnings')}</span></div>
+                <div className="flex items-center gap-2 text-violet-100"><Icon name="coins" className="h-4 w-4" /><span className="text-[10px] font-extrabold uppercase tracking-wide sm:text-[11px]">{t('refTotalCommission')}</span></div>
                 <p className="mt-2 text-2xl font-black tabular-nums sm:text-3xl">{'$' + formattedTotal}</p>
                 <p className="mt-0.5 text-[10px] font-semibold text-blue-100/75">USDT</p>
               </div>
@@ -219,6 +245,49 @@ export default function Referral() {
         </div>
       </section>
 
+      <section className="space-y-3">
+        <h2 className="text-xl font-extrabold tracking-tight">{t('refHistory')}</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {([['refTaskEarnings', taskTotal], ['refDepositEarnings', depositTotal]] as const).map(([key, value]) => (
+            <div key={key} className="al-card p-3 sm:p-4">
+              <p className="text-[10px] font-bold text-[var(--al-muted)]">{tr(key)}</p>
+              <p className="mt-1 text-lg font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{money(value)} <span className="text-[10px]">USDT</span></p>
+            </div>
+          ))}
+        </div>
+        {earnings.length === 0 ? (
+          <div className="al-card px-5 py-10 text-center text-sm text-[var(--al-muted)]">{t('refNoHistory')}</div>
+        ) : (
+          <div className="space-y-2">
+            {earnings.map((item) => (
+              <article key={item.id} className="al-card group min-w-0 overflow-hidden transition duration-150 hover:-translate-y-px hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700">
+                <div className="flex min-w-0 items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/55 dark:text-blue-300">
+                    <Icon name={item.source_type === 'task' ? 'check' : 'wallet'} className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-extrabold leading-5">{item.source_type === 'task' ? item.source_label : 'Add Fund'}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[var(--al-muted)]">
+                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-extrabold text-blue-700 dark:border-blue-900 dark:bg-blue-950/45 dark:text-blue-300">{tr(item.source_type === 'task' ? 'refBadgeTask' : 'refBadgeDeposit')}</span>
+                      <span>@{item.masked_user}</span>
+                      <span>{formatJoinDate(item.created_at, lang)}</span>
+                    </span>
+                  </span>
+                  <span className="hidden shrink-0 text-right sm:block sm:w-[100px]">
+                    <span className="block text-[9px] font-bold uppercase tracking-wide text-[var(--al-muted)]">{t(item.source_type === 'task' ? 'refTaskReward' : 'refDepositAmount')}</span>
+                    <span className="mt-0.5 block text-sm font-extrabold tabular-nums">{money(item.source_amount)}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[9px] font-bold uppercase tracking-wide text-[var(--al-muted)]">{t('refCredited')}</span>
+                    <span className="mt-0.5 block whitespace-nowrap text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">+{money(item.amount)} <span className="text-[9px]">USDT</span></span>
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
         <div className="al-card min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -228,7 +297,7 @@ export default function Referral() {
 
           <div className="mt-5 grid grid-cols-2 gap-2">
             <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3"><p className="text-[10px] font-bold text-[var(--al-muted)]">{t('referralInvitedFriends')}</p><p className="mt-1 text-xl font-extrabold tabular-nums">{referred.length.toLocaleString(numberLocale)}</p></div>
-            <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3"><p className="text-[10px] font-bold text-[var(--al-muted)]">{t('referralTotalEarnings')}</p><p className="mt-1 text-xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{'$' + formattedTotal} <span className="text-[10px] font-bold">USDT</span></p></div>
+            <div className="rounded-xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] p-3"><p className="text-[10px] font-bold text-[var(--al-muted)]">{t('refTotalCommission')}</p><p className="mt-1 text-xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{'$' + formattedTotal} <span className="text-[10px] font-bold">USDT</span></p></div>
           </div>
 
           {referred.length === 0 ? (
@@ -248,7 +317,6 @@ export default function Referral() {
                   </div>
                   <div className="ml-auto flex items-end gap-2 sm:flex-col sm:items-end sm:gap-1">
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-extrabold text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/35 dark:text-emerald-300"><Icon name="check" className="h-3 w-3" />{t('referralJoinedStatus')}</span>
-                    <span className="text-xs font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{'+' + '$' + REFERRAL_BONUS_PER_SIGNUP.toFixed(2) + ' USDT'}</span>
                   </div>
                 </article>
               ))}
@@ -277,7 +345,7 @@ export default function Referral() {
             ))}
           </div>
           <div className="mt-6 rounded-xl border border-cyan-200/70 bg-cyan-50/70 p-3.5 text-xs leading-5 text-cyan-900 dark:border-cyan-900/60 dark:bg-cyan-950/25 dark:text-cyan-100">
-            <div className="flex items-center gap-2 font-extrabold"><Icon name="sparkles" className="h-4 w-4" />{t('referralBonusPerSignup')}</div>
+            <div className="flex items-center gap-2 font-extrabold"><Icon name="sparkles" className="h-4 w-4" />{tr('referralBonusPerSignup')}</div>
           </div>
         </aside>
       </section>
