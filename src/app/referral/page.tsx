@@ -266,7 +266,7 @@ export default function Referral() {
                     <Icon name={item.source_type === 'task' ? 'check' : 'wallet'} className="h-[18px] w-[18px]" />
                   </span>
                   <span className="min-w-0 flex-1">
-: t('referralAddFundSource')}
+                    <span className="block truncate text-sm font-extrabold leading-5">{item.source_type === 'task' ? item.source_label : t('referralAddFundSource')}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[var(--al-muted)]">
                       <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-extrabold text-blue-700 dark:border-blue-900 dark:bg-blue-950/45 dark:text-blue-300">{tr(item.source_type === 'task' ? 'refBadgeTask' : 'refBadgeDeposit')}</span>
                       <span>@{item.masked_user}</span>
