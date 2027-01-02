@@ -92,7 +92,7 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (!userId) return;
     const supabase = createClient();
-    void refreshNotifications();
+    const initialRefreshTimer = window.setTimeout(() => { void refreshNotifications(); }, 0);
     const channel = supabase.channel('notification-center-' + userId)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + userId
@@ -102,6 +102,7 @@ export default function NotificationsPage() {
     const intervalId = window.setInterval(syncWhenVisible, 60000);
     window.addEventListener('focus', syncWhenVisible);
     return () => {
+      window.clearTimeout(initialRefreshTimer);
       window.clearInterval(intervalId);
       window.removeEventListener('focus', syncWhenVisible);
       void supabase.removeChannel(channel);
