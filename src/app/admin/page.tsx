@@ -237,7 +237,10 @@ export default function Admin() {
     setReady(true);
   }
 
-  useEffect(() => { load().catch(console.error); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load().catch(console.error); }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const allowedTabs = useMemo(() => {
     if (!me?.isAdmin) return [];
