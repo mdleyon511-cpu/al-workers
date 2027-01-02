@@ -2358,3 +2358,28 @@ html.dark .al-main-content .al-card { box-shadow:0 8px 24px rgba(0,0,0,.13),inse
   .al-home-stats-grid { grid-template-columns: 1fr; }
   .al-home-stat-card { min-height: 92px; }
 }
+
+/* Admin redesign: compact header, clearer cards, swipeable menu on small screens */
+.al-admin-page .al-admin-hero { padding: 1.1rem 1.25rem; min-height: 0; border-radius: 20px; }
+.al-admin-page .al-admin-hero h1 { font-size: 1.6rem; }
+.al-admin-page .al-admin-hero-description,
+.al-admin-page .al-admin-hero-orb,
+.al-admin-page .al-admin-live-card,
+.al-admin-page .al-admin-section-status { display: none; }
+.al-admin-page .al-admin-nav-search { margin: 0 0 .6rem; min-height: 2.5rem; font-size: .8rem; }
+.al-admin-page .al-admin-stat { border-radius: 18px; transition: transform .15s, box-shadow .15s; }
+.al-admin-page .al-admin-stat:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15, 23, 42, .12); }
+.al-admin-todo { display: flex; align-items: center; gap: .75rem; padding: .8rem 1rem; border: 1px solid var(--al-border); border-left: 4px solid #f59e0b; border-radius: 14px; background: var(--al-surface-soft); text-align: left; font-size: .875rem; font-weight: 700; }
+.al-admin-todo strong { font-size: 1.25rem; }
+.al-admin-todo span:last-child { margin-left: auto; }
+.al-admin-todo:hover { border-color: #3b82f6; }
+@media (max-width: 900px) {
+  .al-admin-page .al-admin-layout { display: block; }
+  .al-admin-page .al-admin-nav { position: static; margin-bottom: 1rem; }
+  .al-admin-page .al-admin-nav-heading,
+  .al-admin-page .al-admin-nav-footer,
+  .al-admin-page .al-admin-nav-group-title { display: none; }
+  .al-admin-page .al-admin-nav-groups { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .4rem; }
+  .al-admin-page .al-admin-nav-group { display: flex; flex: 0 0 auto; gap: .4rem; }
+  .al-admin-page .al-admin-nav-item { width: auto; white-space: nowrap; }
+}

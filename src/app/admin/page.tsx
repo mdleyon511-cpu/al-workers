@@ -1,5 +1,6 @@
 'use client';
 
+import AdminReferralSettings from '@/components/AdminReferralSettings';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -59,6 +60,7 @@ export default function Admin() {
   const [ready, setReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
+  const [navQuery, setNavQuery] = useState('');
   const [overview, setOverview] = useState<any>({});
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [funds, setFunds] = useState<any[]>([]);
@@ -586,11 +588,13 @@ export default function Admin() {
             <span>WORKSPACE MENU</span>
             <span className="al-admin-nav-count">{allowedTabs.length}</span>
           </div>
+          <input type="search" value={navQuery} onChange={(event) => setNavQuery(event.target.value)}
+            placeholder="Search sections…" aria-label="Search admin sections" className="al-field al-admin-nav-search" />
           <nav aria-label="Admin sections" className="al-admin-nav-groups">
             {tabGroups.map((group) => (
               <div key={group.label} className="al-admin-nav-group">
                 <p className="al-admin-nav-group-title">{group.label}</p>
-                {group.items.map((item) => {
+                {group.items.filter((item) => (item.label + ' ' + item.id).toLowerCase().includes(navQuery.trim().toLowerCase())).map((item) => {
                   const icon = item.label.split(' ')[0];
                   const label = item.id === 'payments' ? t('paymentSettings') : item.label.replace(/^\S+\s*/, '');
                   const count = tabCounts[item.id] || 0;
@@ -627,6 +631,23 @@ export default function Admin() {
           <div className="al-admin-content">
       {tab === 'overview' && (
         <div className="space-y-5">
+          <section className="al-card p-4 sm:p-5">
+            <h3 className="text-base font-extrabold">Needs your action</h3>
+            {allowedTabs.some((item) => (tabCounts[item.id] || 0) > 0) ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {allowedTabs.filter((item) => (tabCounts[item.id] || 0) > 0).map((item) => (
+                  <button key={item.id} type="button" onClick={() => setTab(item.id)} className="al-admin-todo">
+                    <strong>{tabCounts[item.id]}</strong>
+                    <span>{item.id === 'payments' ? t('paymentSettings') : item.label.replace(/^\S+\s*/, '')}</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-[var(--al-muted)]">Nothing is waiting right now.</p>
+            )}
+          </section>
+
           <div className="al-admin-stats-grid">
             {[
               { key: 'users', icon: '👥', label: t('users'), value: overview.users ?? 0, detail: 'Registered accounts', tab: 'users' as Tab, tone: 'blue' },
@@ -1081,6 +1102,7 @@ export default function Admin() {
             <h2 className="text-lg font-bold">Referral and bonus overview</h2>
             <p className="mt-1 text-sm text-gray-500">Read-only referral activity. Bonus balances cannot be manually edited from this panel.</p>
           </div>
+          {me?.isSuper && <AdminReferralSettings />}
           {referralError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{referralError}</p>}
           {referralRows.length === 0 && !referralError && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-gray-500">No referral activity yet.</p>}
           {referralRows.map((row) => (
