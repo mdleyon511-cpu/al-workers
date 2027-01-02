@@ -303,11 +303,15 @@ export default function Admin() {
     setFinanceBusy('withdrawal:' + id);
     setFinanceFeedback(null);
     try {
-      const { error } = await supabase.rpc('admin_complete_withdrawal', {
-        p_id: id,
-        p_payment_reference: reference
+      const response = await fetch('/api/admin/complete-withdrawal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, reference })
       });
-      if (error) throw error;
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || 'Could not complete this withdrawal.');
+      }
       setWithdrawalReferences((items) => ({ ...items, [id]: '' }));
       setWithdrawalActions((items) => ({ ...items, [id]: '' }));
       showFinanceFeedback('success', 'Withdrawal marked complete. The request history has been refreshed.');
