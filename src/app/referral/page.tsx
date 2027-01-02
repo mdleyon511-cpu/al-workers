@@ -89,7 +89,7 @@ export default function Referral() {
   const taskTotal = sumOf(earnings.filter((item) => item.source_type === 'task'));
   const depositTotal = sumOf(earnings.filter((item) => item.source_type === 'deposit'));
   const tr = (key: string) => t(key).replace('{task}', rates.task).replace('{deposit}', rates.deposit).replace('{cap}', rates.cap);
-  const money = (value: number | string) => '
+  const money = (value: number | string) => '$' + Number(value).toLocaleString(INTL_LOCALES[lang], { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 
   async function copyCode() {
     try {
