@@ -175,7 +175,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       {open && (
         <button
           type="button"
-          <button type="button" onClick={onClose} aria-label={t('sidebarCloseNavigation')} className="al-icon-button ml-auto lg:hidden">
+          aria-label={t('sidebarCloseNavigation')}
           className="al-sidebar-backdrop fixed inset-0 z-40 cursor-default bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
         />
@@ -184,7 +184,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       <aside
         role={open ? 'dialog' : undefined}
         aria-modal={open ? true : undefined}
-aria-label={open ? t('sidebarMobileNavigation') : undefined}
+        aria-label={open ? t('sidebarMobileNavigation') : undefined}
         className={'al-app-sidebar transform ' + (open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0')}
       >
         <div className="al-sidebar-brand">
@@ -194,7 +194,7 @@ aria-label={open ? t('sidebarMobileNavigation') : undefined}
             <span className="al-sidebar-brand-name">AL Workers</span>
             <span className="al-sidebar-brand-caption">{t('sidebarMarketplaceTagline')}</span>
           </div>
-aria-label={t('sidebarCloseNavigation')}
+          <button type="button" onClick={onClose} aria-label={t('sidebarCloseNavigation')} className="al-icon-button ml-auto lg:hidden">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" d="m6 6 12 12M18 6 6 18" />
             </svg>
@@ -224,7 +224,7 @@ aria-label={t('sidebarCloseNavigation')}
               </div>
             </div>
 
-            <nav id="primary-navigation" aria-label={t('sidebarMainNavigation')} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
+            <nav id="primary-navigation" aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
               <div className="space-y-1">
                 {navigationItems.map((item) => (
                   <Fragment key={item.href}>
