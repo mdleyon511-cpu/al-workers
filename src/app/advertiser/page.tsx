@@ -120,7 +120,8 @@ export default function AdvertiserDashboard() {
   }, []);
 
   useEffect(() => {
-    void load(true);
+    const timer = window.setTimeout(() => { void load(true); }, 0);
+    return () => window.clearTimeout(timer);
   }, [load]);
 
   const visibleTasks = useMemo(() => {
