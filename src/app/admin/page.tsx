@@ -361,8 +361,15 @@ export default function Admin() {
     setFinanceBusy('fund:' + id);
     setFinanceFeedback(null);
     try {
-      const { error } = await supabase.rpc('admin_verify_add_fund', { p_id: id, p_review_note: reviewNote });
-      if (error) throw error;
+      const response = await fetch('/api/admin/verify-add-fund', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, note: reviewNote })
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || 'Could not verify this deposit.');
+      }
       setFundReviewNotes((items) => ({ ...items, [id]: '' }));
       setFundActions((items) => ({ ...items, [id]: '' }));
       notifyBalanceChanged();
