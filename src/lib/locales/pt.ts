@@ -877,6 +877,10 @@ const pt: typeof en = {
   sidebarCloseNavigation: "Fechar navegação",
   sidebarMobileNavigation: "Navegação móvel",
   sidebarMainNavigation: "Navegação principal",
+  sidebarMarketplaceTagline: "MERCADO DE MICROTAREFAS",
+  publicSiteNavigation: "Navegação do site público",
+  openPublicNavigation: "Abrir navegação pública",
+  footerNavigation: "Navegação do rodapé",
 };
 
 export default pt;

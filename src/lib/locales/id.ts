@@ -877,6 +877,10 @@ const id: Partial<typeof en> = {
   sidebarCloseNavigation: "Tutup navigasi",
   sidebarMobileNavigation: "Navigasi seluler",
   sidebarMainNavigation: "Navigasi utama",
+  sidebarMarketplaceTagline: "PASAR MICROTASK",
+  publicSiteNavigation: "Navigasi situs publik",
+  openPublicNavigation: "Buka navigasi publik",
+  footerNavigation: "Navigasi footer",
 };
 
 export default id;

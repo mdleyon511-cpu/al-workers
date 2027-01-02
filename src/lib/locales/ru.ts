@@ -877,6 +877,10 @@ const ru: typeof en = {
   sidebarCloseNavigation: "Закрыть навигацию",
   sidebarMobileNavigation: "Мобильная навигация",
   sidebarMainNavigation: "Основная навигация",
+  sidebarMarketplaceTagline: "МАРКЕТПЛЕЙС МИКРОЗАДАНИЙ",
+  publicSiteNavigation: "Навигация по публичному сайту",
+  openPublicNavigation: "Открыть публичную навигацию",
+  footerNavigation: "Навигация в нижнем колонтитуле",
 };
 
 export default ru;

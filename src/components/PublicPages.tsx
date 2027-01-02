@@ -50,10 +50,10 @@ function StepSection({ eyebrow, title, description, steps, variant }: { eyebrow:
 }
 
 export function PublicNav() {
-  const {lang}=useLang();
+  const {lang,t}=useLang();
   const copy=PUBLIC_CONTENT[lang];
   return (
-    <nav className="al-public-nav" aria-label="Public site navigation">
+    <nav className="al-public-nav" aria-label={t('publicSiteNavigation')}>
       <Link href="/" className="al-public-nav-brand"><span className="al-public-brand-mark" aria-hidden="true">AL</span><span>AL Workers</span></Link>
       <div className="al-public-nav-links">
         <Link href="/">{copy.nav.home}</Link>
@@ -69,7 +69,7 @@ export function PublicNav() {
         <Link href="/signup" className="al-public-nav-signup">{copy.hero.primary}</Link>
       </div>
       <details className="al-public-mobile-nav">
-        <summary aria-label="Open public navigation"><span className="sr-only">Open public navigation</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
+        <summary aria-label={t('openPublicNavigation')}><span className="sr-only">{t('openPublicNavigation')}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
         <div className="al-public-mobile-menu">
           <Link href="/">{copy.nav.home}</Link>
           <Link href="/about">{copy.nav.about}</Link>
@@ -85,14 +85,14 @@ export function PublicNav() {
 }
 
 export function PublicFooter() {
-  const {lang}=useLang();
+  const {lang,t}=useLang();
   const copy=PUBLIC_CONTENT[lang];
   return (
     <footer className="al-public-footer">
       <div className="al-public-footer-main">
         <Link href="/" className="al-public-nav-brand"><span className="al-public-brand-mark" aria-hidden="true">AL</span><span>AL Workers</span></Link>
         <p>{copy.footer.tagline}</p>
-        <nav aria-label="Footer navigation">
+        <nav aria-label={t('footerNavigation')}>
           <Link href="/about">{copy.nav.about}</Link>
           <Link href="/how-it-works">{copy.nav.how}</Link>
           <Link href="/faq">{copy.nav.faq}</Link>

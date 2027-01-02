@@ -773,6 +773,10 @@ const en = {
   sidebarCloseNavigation: "Close navigation",
   sidebarMobileNavigation: "Mobile navigation",
   sidebarMainNavigation: "Main navigation",
+  sidebarMarketplaceTagline: "MICROTASK MARKETPLACE",
+  publicSiteNavigation: "Public site navigation",
+  openPublicNavigation: "Open public navigation",
+  footerNavigation: "Footer navigation",
 } satisfies Dictionary;
 
 export default en;

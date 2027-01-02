@@ -877,6 +877,10 @@ const hi: Partial<typeof en> = {
   sidebarCloseNavigation: "नेविगेशन बंद करें",
   sidebarMobileNavigation: "मोबाइल नेविगेशन",
   sidebarMainNavigation: "मुख्य नेविगेशन",
+  sidebarMarketplaceTagline: "माइक्रोटास्क मार्केटप्लेस",
+  publicSiteNavigation: "सार्वजनिक साइट नेविगेशन",
+  openPublicNavigation: "सार्वजनिक नेविगेशन खोलें",
+  footerNavigation: "फ़ूटर नेविगेशन",
 };
 
 export default hi;

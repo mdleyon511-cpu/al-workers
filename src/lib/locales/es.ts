@@ -877,6 +877,10 @@ const es: Partial<typeof en> = {
   sidebarCloseNavigation: "Cerrar navegación",
   sidebarMobileNavigation: "Navegación móvil",
   sidebarMainNavigation: "Navegación principal",
+  sidebarMarketplaceTagline: "MERCADO DE MICROTAREAS",
+  publicSiteNavigation: "Navegación del sitio público",
+  openPublicNavigation: "Abrir navegación pública",
+  footerNavigation: "Navegación del pie de página",
 };
 
 export default es;

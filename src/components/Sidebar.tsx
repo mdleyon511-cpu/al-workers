@@ -184,7 +184,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       <aside
         role={open ? 'dialog' : undefined}
         aria-modal={open ? true : undefined}
-        aria-label={open ? 'Mobile navigation' : undefined}
+aria-label={open ? t('sidebarMobileNavigation') : undefined}
         className={'al-app-sidebar transform ' + (open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0')}
       >
         <div className="al-sidebar-brand">
@@ -192,9 +192,9 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           <img src="/logo.png" alt="AL Workers" className="h-10 w-10 rounded-xl object-cover shadow-sm" />
           <div className="min-w-0">
             <span className="al-sidebar-brand-name">AL Workers</span>
-            <span className="al-sidebar-brand-caption">MICROTASK MARKETPLACE</span>
+>{t('sidebarMarketplaceTagline')}</span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close navigation" className="al-icon-button ml-auto lg:hidden">
+aria-label={t('sidebarCloseNavigation')}
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" d="m6 6 12 12M18 6 6 18" />
             </svg>

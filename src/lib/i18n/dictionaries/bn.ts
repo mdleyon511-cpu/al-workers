@@ -772,6 +772,10 @@ const bn: Dictionary = {
   sidebarCloseNavigation: "নেভিগেশন বন্ধ করুন",
   sidebarMobileNavigation: "মোবাইল নেভিগেশন",
   sidebarMainNavigation: "প্রধান নেভিগেশন",
+  sidebarMarketplaceTagline: "মাইক্রোটাস্ক মার্কেটপ্লেস",
+  publicSiteNavigation: "পাবলিক সাইট নেভিগেশন",
+  openPublicNavigation: "পাবলিক নেভিগেশন খুলুন",
+  footerNavigation: "ফুটার নেভিগেশন",
 };
 
 export default bn;
