@@ -10,6 +10,7 @@ import WorkerQualityBadge from '@/components/WorkerQualityBadge';
 import AutoTranslate from '@/components/AutoTranslate';
 import { readSavedTaskIds } from '@/lib/saved-tasks';
 import { useWorkMode } from '@/lib/work-mode';
+import TelegramCommunity from '@/components/TelegramCommunity';
 
 type DashboardTask = {
   id: string;
@@ -644,6 +645,8 @@ export default function Dashboard() {
           </div>
         </article>
       </section>
+
+      <TelegramCommunity variant="compact" />
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-4 py-4">
         <div>

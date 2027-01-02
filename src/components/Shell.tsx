@@ -8,7 +8,6 @@ import Header from './Header';
 import { createClient } from '@/lib/supabase/client';
 import { WorkModeProvider } from '@/lib/work-mode';
 import { PublicFooter } from '@/components/PublicPages';
-import TelegramCommunity from '@/components/TelegramCommunity';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -143,7 +142,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 <span className="mx-2 text-[var(--al-border)]">•</span>
                 © {new Date().getFullYear()} — Earn with microtasks (USDT, BNB Smart Chain)
               </div>
-              <TelegramCommunity variant="compact" />
             </footer>
           )}
         </div>
