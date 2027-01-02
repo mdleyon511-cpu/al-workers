@@ -624,7 +624,8 @@ export default function Dashboard() {
           )}
         </div>
 
-        <article className="al-card flex min-w-0 flex-col overflow-hidden">
+        <div className="space-y-4">
+          <article className="al-card flex min-w-0 flex-col overflow-hidden">
           <div className="h-1 bg-gradient-to-r from-blue-700 via-cyan-500 to-sky-400" />
           <div className="flex flex-1 flex-col p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -643,10 +644,10 @@ export default function Dashboard() {
               {t('announcementViewAll')} →
             </Link>
           </div>
-        </article>
+          </article>
+          <TelegramCommunity variant="compact" />
+        </div>
       </section>
-
-      <TelegramCommunity variant="compact" />
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--al-border)] bg-[var(--al-surface-soft)] px-4 py-4">
         <div>
