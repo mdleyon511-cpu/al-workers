@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { useLang } from '@/lib/i18n';
+import { useLang, INTL_LOCALES } from '@/lib/i18n';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile, triggerAutoApprovals } from '@/lib/profile';
 import WorkerQualityBadge from '@/components/WorkerQualityBadge';
@@ -331,7 +331,7 @@ export default function Dashboard() {
   const announcementTitle = ownTitle || (announcementHasHeading ? announcementLines[0] : t('dashboardLatestAnnouncement'));
   const announcementSummary = announcementHasHeading ? announcementLines.slice(1).join(' ') : announcementText;
   const announcementDate = announcement
-    ? new Date(announcement.created_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(announcement.created_at).toLocaleDateString(INTL_LOCALES[lang], { day: 'numeric', month: 'short', year: 'numeric' })
     : '';
 
   if (mode === 'advertiser') {
@@ -460,9 +460,9 @@ export default function Dashboard() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-100/80">{t('earningsOverview')}</p>
                 <h2 className="mt-1 text-lg font-extrabold">{t('weeklyEarnings')}</h2>
               </div>
-              <span className="al-live-indicator" aria-label="Live chart">
+              <span className="al-live-indicator" aria-label={t('dashboardLiveChart')}>
                 <span className="al-live-indicator-dot" aria-hidden="true" />
-                Live
+                {t('dashboardLive')}
               </span>
               <div className="inline-flex rounded-lg border border-white/15 bg-white/10 p-1" role="group" aria-label={t('earningsPeriod')}>
                 <button type="button" onClick={() => setPeriod(7)} aria-pressed={period === 7}
@@ -573,7 +573,7 @@ export default function Dashboard() {
                     <span className="text-right">
                       <span className="block text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{'$' + Number(task.price).toFixed(2)}</span>
                       <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{remaining} {t('slotsLeft')}</span>
-                      <span className="mt-1 hidden text-[10px] font-semibold text-[var(--al-muted)] group-hover:text-blue-600 sm:block">Open task →</span>
+                      <span className="mt-1 hidden text-[10px] font-semibold text-[var(--al-muted)] group-hover:text-blue-600 sm:block">{t('dashboardOpenTask')} →</span>
                     </span>
                   </Link>
                 );
@@ -614,7 +614,7 @@ export default function Dashboard() {
                 <div key={transaction.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <span className="min-w-0">
                     <span className="block truncate text-xs font-bold capitalize">{String(transaction.type || '').replace(/_/g, ' ')}</span>
-                    <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{new Date(transaction.created_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US')}</span>
+                    <span className="mt-1 block text-[10px] text-[var(--al-muted)]">{new Date(transaction.created_at).toLocaleDateString(INTL_LOCALES[lang])}</span>
                   </span>
                   <span className={'shrink-0 text-sm font-extrabold tabular-nums ' + (Number(transaction.amount) >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300')}>
                     {Number(transaction.amount) >= 0 ? '+' : ''}{Number(transaction.amount).toFixed(2)}

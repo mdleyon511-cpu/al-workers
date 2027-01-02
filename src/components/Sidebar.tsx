@@ -114,7 +114,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
     { href: '/add-fund', label: t('addFund'), icon: icons.addfund },
     { href: '/profile', label: t('profile'), icon: icons.profile },
     { href: '/referral', label: t('referral'), icon: icons.referral },
-    { href: '/leaderboard', label: '🏆 Leaderboard', icon: icons.referral },
+    { href: '/leaderboard', label: '🏆 ' + t('leaderboard'), icon: icons.referral },
     { href: '/support', label: t('support'), icon: icons.support },
     { href: '/announcements', label: t('announcement'), icon: icons.announcement },
     { href: '/rules', label: t('rules'), icon: icons.rules }
@@ -175,7 +175,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       {open && (
         <button
           type="button"
-          aria-label="Close navigation"
+          aria-label={t('sidebarCloseNavigation')}
           className="al-sidebar-backdrop fixed inset-0 z-40 cursor-default bg-slate-950/55 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
         />
@@ -224,7 +224,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
               </div>
             </div>
 
-            <nav id="primary-navigation" aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
+            <nav id="primary-navigation" aria-label={t('sidebarMainNavigation')} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2">
               <div className="space-y-1">
                 {navigationItems.map((item) => (
                   <Fragment key={item.href}>

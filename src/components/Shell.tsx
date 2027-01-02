@@ -8,11 +8,13 @@ import Header from './Header';
 import { createClient } from '@/lib/supabase/client';
 import { WorkModeProvider } from '@/lib/work-mode';
 import { PublicFooter } from '@/components/PublicPages';
+import { useLang } from '@/lib/i18n';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [blocked, setBlocked] = useState<any>(null);
   const pathname = usePathname();
+  const { t } = useLang();
 
   const publicRoutes = ['/', '/login', '/signup', '/forgot-password', '/about', '/how-it-works', '/faq', '/contact'];
   const isMarketingPage = ['/', '/about', '/how-it-works', '/faq', '/contact'].includes(pathname);
@@ -110,15 +112,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md rounded-2xl border border-red-300 bg-red-50 p-8 text-center shadow-sm dark:border-red-800 dark:bg-red-950">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 text-2xl dark:bg-red-900">!</div>
-          <h1 className="mt-4 text-2xl font-bold text-red-700 dark:text-red-300">Account Suspended</h1>
+          <h1 className="mt-4 text-2xl font-bold text-red-700 dark:text-red-300">{t('accountSuspended')}</h1>
           <p className="mt-2 text-sm leading-relaxed text-red-600 dark:text-red-300">
-            {blocked.status_reason ? 'Reason: ' + blocked.status_reason : 'Your account has been suspended by admin.'}
+            {blocked.status_reason ? t('suspensionReasonPrefix') + ': ' + blocked.status_reason : t('suspendedByAdmin')}
           </p>
           <p className="mt-3 text-xs leading-relaxed text-red-500 dark:text-red-400">
-            If you believe this is a mistake, contact support via a ticket on another account or email the admin.
+            {t('suspensionContactHelp')}
           </p>
           <Link href="/support" className="mt-5 inline-flex items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700">
-            Contact Support
+            {t('contactSupport')}
           </Link>
         </div>
       </div>
@@ -140,7 +142,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <div className="al-site-footer-copy">
                 <span className="font-semibold text-[var(--al-text)]">AL Workers</span>
                 <span className="mx-2 text-[var(--al-border)]">•</span>
-                © {new Date().getFullYear()} — Earn with microtasks (USDT, BNB Smart Chain)
+                © {new Date().getFullYear()} — {t('footerTagline')}
               </div>
             </footer>
           )}

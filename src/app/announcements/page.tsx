@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { useLang } from '@/lib/i18n';
+import { useLang, INTL_LOCALES } from '@/lib/i18n';
 import AutoTranslate from '@/components/AutoTranslate';
 import { SkeletonPage } from '@/components/Skeleton';
 import { ensureProfile } from '@/lib/profile';
@@ -15,7 +15,7 @@ export default function Announcements() {
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   async function load() {
     const supabase = createClient();
@@ -93,7 +93,7 @@ export default function Announcements() {
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">{t('announcementUpdates')}</p>
               <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">{t('announcementLatest')}</h2>
             </div>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{list.length} {t('announcementPosts')}</span>
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{list.length.toLocaleString(INTL_LOCALES[lang])} {t('announcementPosts')}</span>
           </div>
 
           {list.length === 0 && (
@@ -118,7 +118,7 @@ export default function Announcements() {
                 <div className="p-5 sm:p-6">
                   <div className="flex flex-wrap items-center gap-2">
                     {isLatest && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">{t('announcementLatestBadge')}</span>}
-                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('announcementPublished')} · {new Date(announcement.created_at).toLocaleString()}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('announcementPublished')} · {new Date(announcement.created_at).toLocaleString(INTL_LOCALES[lang])}</span>
                     {index > 0 && <span className="ml-auto text-[11px] font-semibold text-slate-400">#{list.length - index}</span>}
                   </div>
                   {announcement.title && <h2 className="mt-4 break-words text-xl font-extrabold text-blue-900 dark:text-cyan-300"><AutoTranslate text={announcement.title} /></h2>}

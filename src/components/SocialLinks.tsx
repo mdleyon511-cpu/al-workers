@@ -1,5 +1,7 @@
 'use client';
 
+import { useLang } from '@/lib/i18n';
+
 type SocialName = 'Telegram' | 'YouTube' | 'Facebook' | 'Threads';
 
 const socialItems: Array<{ name: SocialName; href: string; color: string }> = [
@@ -43,11 +45,12 @@ function SocialIcon({ name, iconClass }: { name: SocialName; iconClass: string }
 }
 
 export default function SocialLinks({ className = '', compact = false }: { className?: string; compact?: boolean }) {
+  const { t } = useLang();
   const iconClass = compact ? 'h-4 w-4' : 'h-[18px] w-[18px]';
 
   return (
-    <section className={((compact ? 'px-0 pb-1 ' : 'px-4 pb-2 ') + className).trim()} aria-label="Follow Us">
-      <p className={compact ? 'mb-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--al-muted)]' : 'mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--al-muted)]'}>Follow Us</p>
+    <section className={((compact ? 'px-0 pb-1 ' : 'px-4 pb-2 ') + className).trim()} aria-label={t('socialFollowUs')}>
+      <p className={compact ? 'mb-1.5 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--al-muted)]' : 'mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--al-muted)]'}>{t('socialFollowUs')}</p>
       <div className={compact ? 'flex items-center gap-1.5' : 'flex items-center gap-2'}>
         {socialItems.map((item) => (
           <a

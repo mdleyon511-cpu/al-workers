@@ -13,6 +13,10 @@ import { LANGUAGES, isLang, type Lang } from './i18n/config';
 export { LANGUAGES };
 export type { Lang };
 
+export const INTL_LOCALES: Record<Lang, string> = {
+  en: 'en-US', bn: 'bn-BD', hi: 'hi-IN', es: 'es-ES', id: 'id-ID', pt: 'pt-BR', ru: 'ru-RU'
+};
+
 const dictionaries: Record<Lang, Partial<typeof en>> = { en, bn, hi, es, id, pt, ru };
 
 type LanguageContextValue = {
@@ -27,7 +31,38 @@ const LangCtx = createContext<LanguageContextValue>({
   t: (key) => key
 });
 
+const LANGUAGE_COOKIE = 'al_language';
+const LANGUAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+function readLanguageCookie(): Lang | null {
+  try {
+    const cookie = document.cookie.split('; ')
+      .find((entry) => entry.startsWith(LANGUAGE_COOKIE + '='));
+    if (!cookie) return null;
+    const value = decodeURIComponent(cookie.slice(LANGUAGE_COOKIE.length + 1));
+    return isLang(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistLanguage(language: Lang): void {
+  try {
+    document.cookie = LANGUAGE_COOKIE + '=' + encodeURIComponent(language) +
+      '; path=/; max-age=' + LANGUAGE_COOKIE_MAX_AGE + '; samesite=lax';
+  } catch (error) {
+    console.warn('[i18n] could not save language cookie:', error);
+  }
+  try {
+    window.localStorage.setItem('lang', language);
+  } catch (error) {
+    console.warn('[i18n] could not save language preference:', error);
+  }
+}
+
 function getSavedLanguage(): Lang {
+  const cookieLanguage = readLanguageCookie();
+  if (cookieLanguage) return cookieLanguage;
   try {
     const saved = window.localStorage.getItem('lang');
     return isLang(saved) ? saved : 'en';
@@ -50,15 +85,20 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    // Migrate existing localStorage-only preferences to the persistent cookie.
+    if (!readLanguageCookie()) {
+      try {
+        document.cookie = LANGUAGE_COOKIE + '=' + encodeURIComponent(lang) +
+          '; path=/; max-age=' + LANGUAGE_COOKIE_MAX_AGE + '; samesite=lax';
+      } catch {
+        // localStorage remains the fallback if cookies are unavailable.
+      }
+    }
   }, [lang]);
 
   function setLang(nextLanguage: Lang) {
     if (!isLang(nextLanguage)) return;
-    try {
-      window.localStorage.setItem('lang', nextLanguage);
-    } catch (error) {
-      console.warn('[i18n] could not save language preference:', error);
-    }
+    persistLanguage(nextLanguage);
     document.documentElement.lang = nextLanguage;
     window.dispatchEvent(new Event('al-language-change'));
   }
